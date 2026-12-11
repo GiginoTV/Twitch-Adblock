@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.0.3
+// @version      1.1.0
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -278,12 +278,12 @@
         align-items: center;
         gap: 8px;
         padding: 8px 13px;
-        border-radius: 10px;
-        background: rgba(16, 16, 20, 0.88);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        border-radius: 12px;
+        background: rgba(15, 16, 22, 0.78);
+        backdrop-filter: blur(22px) saturate(185%);
+        -webkit-backdrop-filter: blur(22px) saturate(185%);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 32px rgba(0, 0, 0, 0.55);
         color: #f7f7f8;
         font-family: Inter, Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
         font-size: 12px;
@@ -318,17 +318,22 @@
         bottom: 58px;
         right: 14px;
         z-index: 10002;
-        width: 304px;
+        width: 312px;
+        display: flex;
+        flex-direction: column;
+        max-height: min(460px, calc(100% - 72px));
+        max-height: min(460px, calc(100dvh - 84px));
         padding: 14px;
-        border-radius: 12px;
-        background: rgba(16, 16, 20, 0.88);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        border-radius: 16px;
+        background: rgba(15, 16, 22, 0.78);
+        backdrop-filter: blur(22px) saturate(185%);
+        -webkit-backdrop-filter: blur(22px) saturate(185%);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 20px 48px rgba(0, 0, 0, 0.65);
         color: #efeff1;
         font-family: Inter, Roobert, "Helvetica Neue", Helvetica, Arial, sans-serif;
         font-size: 12px;
+        box-sizing: border-box;
         opacity: 0;
         transform: translateY(6px) scale(0.98);
         pointer-events: none;
@@ -343,6 +348,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        flex-shrink: 0;
         margin-bottom: 10px;
         padding-bottom: 8px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.09);
@@ -355,6 +361,16 @@
         font-weight: 700;
         color: #ffffff;
       }
+      .tw-hab-ver {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #cfcfe0;
+        line-height: 1.2;
+      }
       .tw-hab-pop-close {
         background: transparent;
         border: 0;
@@ -363,22 +379,71 @@
         line-height: 1;
         cursor: pointer;
         padding: 2px 5px;
-        border-radius: 4px;
+        border-radius: 6px;
       }
       .tw-hab-pop-close:hover { background: rgba(255,255,255,0.1); color: #fff; }
+      .tw-hab-pop-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-y;
+        padding-right: 4px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+      }
+      .tw-hab-pop-body::-webkit-scrollbar { width: 4px; }
+      .tw-hab-pop-body::-webkit-scrollbar-track { background: transparent; }
+      .tw-hab-pop-body::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.22);
+        border-radius: 999px;
+      }
+      .tw-hab-pop-foot {
+        flex-shrink: 0;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
       .tw-hab-status-card {
         display: grid;
         grid-template-columns: auto 1fr;
-        gap: 4px 10px;
-        padding: 8px 10px;
+        gap: 5px 10px;
+        padding: 9px 11px;
         margin-bottom: 10px;
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 10px;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
         font-size: 11px;
       }
       .tw-hab-status-k { color: #adadb8; }
       .tw-hab-status-v { color: #efeff1; font-weight: 600; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .tw-hab-status-mode-wrap {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+      }
+      .tw-hab-status-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: #00f593;
+        box-shadow: 0 0 6px rgba(0, 245, 147, 0.75);
+      }
+      .tw-hab-status-dot[data-state="backup"] {
+        background: #bf94ff;
+        box-shadow: 0 0 8px rgba(191, 148, 255, 0.9);
+        animation: tw-hab-pulse 1.6s ease-in-out infinite;
+      }
+      .tw-hab-status-dot[data-state="proxy"] {
+        background: #00f593;
+        box-shadow: 0 0 8px rgba(0, 245, 147, 0.95);
+      }
+      .tw-hab-proxy-fields.is-hidden {
+        display: none;
+      }
       .tw-hab-row {
         display: flex;
         align-items: center;
@@ -485,6 +550,37 @@
         color: #00f593;
         text-align: center;
       }
+      @media (max-width: 540px) {
+        .tw-hab-popover {
+          left: 12px;
+          right: 12px;
+          bottom: 54px;
+          width: auto;
+          max-height: calc(100dvh - 76px);
+        }
+        .tw-hab-pop-close {
+          padding: 6px 10px;
+          font-size: 18px;
+        }
+        .tw-hab-row {
+          min-height: 30px;
+        }
+        .tw-hab-switch {
+          width: 40px;
+          height: 22px;
+        }
+        .tw-hab-slider::before {
+          width: 16px;
+          height: 16px;
+        }
+        .tw-hab-switch input:checked + .tw-hab-slider::before {
+          transform: translateX(18px);
+        }
+        .tw-hab-save {
+          padding: 12px 16px;
+          font-size: 13px;
+        }
+      }
     `;
     host.appendChild(style);
   }
@@ -588,17 +684,23 @@
     if (!popoverEl) return;
     const channelEl = popoverEl.querySelector('[data-role="st-channel"]');
     const modeEl = popoverEl.querySelector('[data-role="st-mode"]');
+    const dotEl = popoverEl.querySelector('[data-role="st-dot"]');
     const resEl = popoverEl.querySelector('[data-role="st-res"]');
 
     const channel = getChannelFromLocation() || lastNavigatedChannel || '-';
     let modeText = t('ready');
-    if (lastStatus.mode === 'proxy') modeText = t('activeProxy');
-    else if (lastStatus.mode === 'backup' || lastStatus.mode === 'ad-masked') {
+    let dotState = 'idle';
+    if (lastStatus.mode === 'proxy') {
+      modeText = t('activeProxy');
+      dotState = 'proxy';
+    } else if (lastStatus.mode === 'backup' || lastStatus.mode === 'ad-masked') {
       modeText = t('activeBlocking');
+      dotState = 'backup';
     }
 
     if (channelEl) channelEl.textContent = channel;
     if (modeEl) modeEl.textContent = modeText;
+    if (dotEl) dotEl.dataset.state = dotState;
     if (resEl) resEl.textContent = lastBackupResolution || (lastStatus.mode === 'proxy' ? '1080p60' : '-');
   }
 
@@ -619,54 +721,63 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.1.0</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
-        <div class="tw-hab-status-card">
-          <span class="tw-hab-status-k">${t('channel')}</span><span class="tw-hab-status-v" data-role="st-channel">-</span>
-          <span class="tw-hab-status-k">${t('status')}</span><span class="tw-hab-status-v" data-role="st-mode">${t('ready')}</span>
-          <span class="tw-hab-status-k">${t('quality')}</span><span class="tw-hab-status-v" data-role="st-res">-</span>
+        <div class="tw-hab-pop-body">
+          <div class="tw-hab-status-card">
+            <span class="tw-hab-status-k">${t('channel')}</span><span class="tw-hab-status-v" data-role="st-channel">-</span>
+            <span class="tw-hab-status-k">${t('status')}</span><span class="tw-hab-status-v tw-hab-status-mode-wrap"><span class="tw-hab-status-dot" data-role="st-dot"></span><span data-role="st-mode">${t('ready')}</span></span>
+            <span class="tw-hab-status-k">${t('quality')}</span><span class="tw-hab-status-v" data-role="st-res">-</span>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('proxyMode')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-proxy"><span class="tw-hab-slider"></span></label>
+          </div>
+          <div class="tw-hab-proxy-fields" data-role="proxy-fields">
+            <div class="tw-hab-field">
+              <label>${t('proxyUrl')}</label>
+              <input type="text" data-role="in-url" placeholder="https://proxy.example.com">
+            </div>
+            <div class="tw-hab-field">
+              <label>${t('apiKey')}</label>
+              <input type="password" data-role="in-key" placeholder="${t('apiKeyPlaceholder')}">
+            </div>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('showBanner')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-toast"><span class="tw-hab-slider"></span></label>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('strictMode')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-strict"><span class="tw-hab-slider"></span></label>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('hidePlayerPopups')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-popups"><span class="tw-hab-slider"></span></label>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('forceH264')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-h264"><span class="tw-hab-slider"></span></label>
+          </div>
+          <div class="tw-hab-row">
+            <span class="tw-hab-label">${t('debugMode')}</span>
+            <label class="tw-hab-switch"><input type="checkbox" data-role="in-debug"><span class="tw-hab-slider"></span></label>
+          </div>
         </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('proxyMode')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-proxy"><span class="tw-hab-slider"></span></label>
+        <div class="tw-hab-pop-foot">
+          <button type="button" class="tw-hab-save" data-role="save-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>${t('saveReload')}</span></button>
+          <div class="tw-hab-feedback" data-role="feedback"></div>
         </div>
-        <div class="tw-hab-field">
-          <label>${t('proxyUrl')}</label>
-          <input type="text" data-role="in-url" placeholder="https://proxy.example.com">
-        </div>
-        <div class="tw-hab-field">
-          <label>${t('apiKey')}</label>
-          <input type="password" data-role="in-key" placeholder="${t('apiKeyPlaceholder')}">
-        </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('showBanner')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-toast"><span class="tw-hab-slider"></span></label>
-        </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('strictMode')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-strict"><span class="tw-hab-slider"></span></label>
-        </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('hidePlayerPopups')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-popups"><span class="tw-hab-slider"></span></label>
-        </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('forceH264')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-h264"><span class="tw-hab-slider"></span></label>
-        </div>
-        <div class="tw-hab-row">
-          <span class="tw-hab-label">${t('debugMode')}</span>
-          <label class="tw-hab-switch"><input type="checkbox" data-role="in-debug"><span class="tw-hab-slider"></span></label>
-        </div>
-        <button type="button" class="tw-hab-save" data-role="save-btn"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg><span>${t('saveReload')}</span></button>
-        <div class="tw-hab-feedback" data-role="feedback"></div>
       `;
 
       popoverEl.addEventListener('click', (e) => e.stopPropagation());
+      popoverEl.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+      popoverEl.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
       popoverEl.querySelector('.tw-hab-pop-close').addEventListener('click', () => togglePopover(false));
 
       const inProxy = popoverEl.querySelector('[data-role="in-proxy"]');
+      const proxyFieldsEl = popoverEl.querySelector('[data-role="proxy-fields"]');
       const inUrl = popoverEl.querySelector('[data-role="in-url"]');
       const inKey = popoverEl.querySelector('[data-role="in-key"]');
       const inToast = popoverEl.querySelector('[data-role="in-toast"]');
@@ -676,6 +787,7 @@
       const inDebug = popoverEl.querySelector('[data-role="in-debug"]');
 
       inProxy.checked = CONFIG.PROXY_ENABLED;
+      proxyFieldsEl.classList.toggle('is-hidden', !inProxy.checked);
       inUrl.value = CONFIG.PROXY_URL;
       inKey.value = CONFIG.API_KEY;
       inToast.checked = CONFIG.SHOW_STATUS_BADGE;
@@ -683,6 +795,10 @@
       inPopups.checked = CONFIG.HIDE_PLAYER_POPUPS;
       inH264.checked = CONFIG.FORCE_H264_COMPAT;
       inDebug.checked = CONFIG.DEBUG_MODE;
+
+      inProxy.addEventListener('change', () => {
+        proxyFieldsEl.classList.toggle('is-hidden', !inProxy.checked);
+      });
 
       inPopups.addEventListener('change', () => {
         CONFIG.HIDE_PLAYER_POPUPS = inPopups.checked;
@@ -761,7 +877,7 @@
 
   function updateUiStatusDisplay(prevMode, nextMode, label) {
     if (shieldBtnEl) {
-      shieldBtnEl.dataset.state = nextMode === 'ad-masked' ? 'idle' : nextMode;
+      shieldBtnEl.dataset.state = nextMode === 'ad-masked' ? 'backup' : nextMode;
     }
     if (nextMode === 'backup' && label) {
       const match = label.match(/Adblock:\s*(.+?)\s*Backup/i);
@@ -774,7 +890,7 @@
       CONFIG.HIDE_PLAYER_POPUPS && (nextMode === 'ad-masked' || nextMode === 'backup')
     );
 
-    if (nextMode === 'backup') {
+    if (nextMode === 'backup' || nextMode === 'ad-masked') {
       showBanner('backup', t('bannerBlocking'), 0);
     } else if (nextMode === 'proxy' && prevMode !== 'proxy') {
       showBanner('proxy', t('bannerProxy'), 4000);
@@ -965,10 +1081,10 @@
       const vs = video.style;
       const hasShrinkingStyle = Boolean(
         (vs.width && vs.width !== '100%') ||
-          (vs.height && vs.height !== '100%') ||
-          (vs.transform && vs.transform !== 'none') ||
-          (vs.top && vs.top !== '0px' && vs.top !== '0') ||
-          (vs.left && vs.left !== '0px' && vs.left !== '0')
+        (vs.height && vs.height !== '100%') ||
+        (vs.transform && vs.transform !== 'none') ||
+        (vs.top && vs.top !== '0px' && vs.top !== '0') ||
+        (vs.left && vs.left !== '0px' && vs.left !== '0')
       );
 
       if (hasDisplayAd || hasShrinkingStyle) {
@@ -1008,18 +1124,6 @@
     const video = document.querySelector('video');
     let videoHeight = video && Number.isFinite(video.videoHeight) ? video.videoHeight : 0;
     let is2k = videoHeight >= 1440;
-
-    if (!is2k) {
-      try {
-        const storedQuality = pageWindow.localStorage ? pageWindow.localStorage.getItem('video-quality') : '';
-        if (storedQuality && /(1440|2160)/.test(storedQuality)) {
-          is2k = true;
-          videoHeight = Math.max(videoHeight, 1440);
-        }
-      } catch {
-        // localStorage nicht verfügbar
-      }
-    }
 
     if (!is2k) {
       const container = getPlayerContainer();
@@ -2182,7 +2286,7 @@
       }
     }
 
-    function swapAdSegmentsInPlaylist(m3u8Text) {
+    function swapAdSegmentsInPlaylist(m3u8Text, stripUnreplaced = false) {
       const lines = m3u8Text.split(/\r?\n/);
       const now = Date.now();
       let inAdBlock = false;
@@ -2243,9 +2347,91 @@
         }
       }
 
+      if (stripUnreplaced && remainingAdUrls.length > 0) {
+        const unreplacedSet = new Set(remainingAdUrls);
+        const strippedLines = [];
+        let stripInAdBlock = false;
+        let pendingSegIsAd = false;
+        let pendingMeta = [];
+        let strippedCount = 0;
+        let keptRegularSegments = 0;
+
+        for (let i = 0; i < lines.length; i += 1) {
+          const rawLine = lines[i];
+          const trimmed = rawLine.trim();
+
+          if (trimmed.startsWith('#EXT-X-DATERANGE:')) {
+            if (
+              /(CLASS="twitch-stitched-ad"|ID="stitched-ad|twitch-ad-quartile|X-TV-TWITCH-AD|SCTE35-OUT)/i.test(
+                trimmed
+              )
+            ) {
+              stripInAdBlock = true;
+              continue;
+            }
+            strippedLines.push(rawLine);
+            continue;
+          }
+
+          if (trimmed.startsWith('#EXT-X-DISCONTINUITY')) {
+            if (stripInAdBlock) {
+              stripInAdBlock = false;
+              continue;
+            }
+            strippedLines.push(rawLine);
+            continue;
+          }
+
+          if (trimmed.startsWith('#EXT-X-PROGRAM-DATE-TIME:') || trimmed.startsWith('#EXT-X-TWITCH-LIVE-SEQUENCE:')) {
+            pendingMeta.push(rawLine);
+            continue;
+          }
+
+          if (trimmed.startsWith('#EXTINF:')) {
+            pendingSegIsAd = stripInAdBlock || /(stitched-ad|twitch-stitched-ad|Amazon)/i.test(trimmed);
+            pendingMeta.push(rawLine);
+            continue;
+          }
+
+          if (trimmed && !trimmed.startsWith('#')) {
+            if ((stripInAdBlock || pendingSegIsAd) && unreplacedSet.has(trimmed)) {
+              strippedCount += 1;
+              pendingMeta = [];
+              pendingSegIsAd = false;
+              continue;
+            }
+            if (pendingMeta.length > 0) {
+              strippedLines.push(...pendingMeta);
+              pendingMeta = [];
+            }
+            pendingSegIsAd = false;
+            strippedLines.push(rawLine);
+            keptRegularSegments += 1;
+            continue;
+          }
+
+          if (pendingMeta.length > 0) {
+            strippedLines.push(...pendingMeta);
+            pendingMeta = [];
+          }
+          pendingSegIsAd = false;
+          strippedLines.push(rawLine);
+        }
+
+        if (keptRegularSegments >= 1) {
+          return {
+            text: strippedLines.join('\n'),
+            swappedCount,
+            strippedCount,
+            remainingAdUrls: []
+          };
+        }
+      }
+
       return {
         text: lines.join('\n'),
         swappedCount,
+        strippedCount: 0,
         remainingAdUrls
       };
     }
@@ -2298,6 +2484,7 @@
 
     function is2kPlaybackActive() {
       if (cfg.FORCE_H264_COMPAT) return false;
+      if (!channelHas2kVariant && activeVideoCodec === 'h264') return false;
       if (domPlaybackIs2k || domPlaybackHeight >= 1440 || activeStreamHeight >= 1440) {
         return true;
       }
@@ -2361,7 +2548,7 @@
           ? 'h264'
           : is2kActive
             ? highResVideoCodec ||
-              (activeVideoCodec === 'hevc' || activeVideoCodec === 'av1' ? activeVideoCodec : '')
+            (activeVideoCodec === 'hevc' || activeVideoCodec === 'av1' ? activeVideoCodec : '')
             : activeVideoCodec;
         const effectiveHeight = Math.max(activeStreamHeight, domPlaybackHeight);
         const candidates = selectCandidateVariantsFromMaster(
@@ -2547,7 +2734,8 @@
       if (playback2k && isSkip2kWaterfallActive(channel)) {
         return null;
       }
-      const phaseBudgetMs = playback2k ? 1200 : 2800;
+      const phase1BudgetMs = playback2k ? 1200 : 2800;
+      const phase2BudgetMs = playback2k ? 1200 : 2200;
 
       // 3. Zwei-Phasen-Wasserfall: Phase 1 (HD-Profile, 1500 ms) -> Phase 2 (Low-Res-Fallbacks)
       let allProfiles = Array.isArray(cfg.BACKUP_PROFILES)
@@ -2567,8 +2755,8 @@
           { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: true }
         ];
 
-      // Innerhalb der ersten 90s nach Kanalöffnung PS4-Pre-Roll-Profil ganz nach vorne setzen
-      if (now - channelOpenedAt <= 90_000) {
+      // PS4-Pre-Roll-Profil immer ganz nach vorne setzen
+      if (!allProfiles.some((p) => p.tag === 'ps4')) {
         allProfiles.unshift({
           tag: 'ps4',
           clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko',
@@ -2591,10 +2779,11 @@
       });
 
       const isLowResProfile = (p) =>
-        p.playerType === 'picture-by-picture' ||
-        p.playerType === 'autoplay' ||
-        p.playerType === 'embed' ||
-        p.allowSource === false;
+        p.tag !== 'web-pbp-anon' &&
+        (p.playerType === 'picture-by-picture' ||
+          p.playerType === 'autoplay' ||
+          p.playerType === 'embed' ||
+          p.allowSource === false);
 
       const phase1Profiles = activeProfiles.filter((p) => !isLowResProfile(p));
       const phase2Profiles = activeProfiles.filter((p) => isLowResProfile(p));
@@ -2634,13 +2823,13 @@
           let winner = null;
 
           if (phase1Profiles.length > 0 && !masterController.signal.aborted) {
-            const p1 = await runWaterfallPhase(phase1Profiles, phaseBudgetMs);
+            const p1 = await runWaterfallPhase(phase1Profiles, phase1BudgetMs);
             winner = p1.winner;
             allErrors.push(...p1.errors);
           }
 
           if (!winner && phase2Profiles.length > 0 && !masterController.signal.aborted) {
-            const p2 = await runWaterfallPhase(phase2Profiles, phaseBudgetMs);
+            const p2 = await runWaterfallPhase(phase2Profiles, phase2BudgetMs);
             winner = p2.winner;
             allErrors.push(...p2.errors);
           }
@@ -2762,7 +2951,18 @@
       }
 
       const activeChannel = currentChannel;
-      const backup = await tryFetchBackupPlaylist(activeChannel);
+      const hasReadyBackupSession = Boolean(
+        backupSession &&
+        backupSession.channel === activeChannel &&
+        backupSession.expiresAt > Date.now() &&
+        !failedBackupProfiles.has(backupSession.profileLabel)
+      );
+      let backup = null;
+      if (!hasReadyBackupSession && Date.now() - channelOpenedAt < 4000) {
+        tryFetchBackupPlaylist(activeChannel).catch(() => { });
+      } else {
+        backup = await tryFetchBackupPlaylist(activeChannel);
+      }
       if (activeChannel !== currentChannel) {
         return createPlaylistResponse(originalText, originalResponse.status, originalResponse.statusText);
       }
@@ -2777,9 +2977,9 @@
       }
 
       const isFallbackTransition = wasServingBackup;
-      const swapResult = swapAdSegmentsInPlaylist(originalText);
+      const swapResult = swapAdSegmentsInPlaylist(originalText, Boolean(cfg.STRICT_MODE));
 
-      if (swapResult.swappedCount > 0 && swapResult.remainingAdUrls.length === 0) {
+      if (swapResult.swappedCount > 0 && swapResult.remainingAdUrls.length === 0 && swapResult.strippedCount === 0) {
         loggedAdMasked = false;
         wasServingBackup = true;
         logDebug('info', `Segment-Swap erfolgreich (${swapResult.swappedCount} Werbesegmente ersetzt)`);
@@ -2797,11 +2997,14 @@
         if (swapResult.remainingAdUrls.length > 0) {
           markAdSegmentUrlsBlocked(swapResult.remainingAdUrls);
         }
+        if (swapResult.remainingAdUrls.length > 0 || swapResult.strippedCount > 0) {
+          backupCooldownUntil = Date.now() + 2000;
+        }
         if (!loggedAdMasked) {
           loggedAdMasked = true;
           logDebug(
             'warn',
-            `Strikter Modus: ${swapResult.remainingAdUrls.length} Werbesegmente hart blockiert (Player bleibt am Leben)`
+            `Strikter Modus: ${swapResult.strippedCount} Werbesegmente entfernt, ${swapResult.remainingAdUrls.length} hart blockiert`
           );
         }
         postStatus('ad-masked', 'Werbung wird blockiert', true);
@@ -2849,6 +3052,9 @@
       if (!res.ok) return res;
       const masterText = await res.text();
       recordMasterPlaylistCodecs(masterText, channel);
+      if ((!proxyEnabled || proxyFailedForChannel) && channel) {
+        tryFetchBackupPlaylist(channel).catch(() => { });
+      }
       return createPlaylistResponse(masterText, res.status, res.statusText);
     }
 
