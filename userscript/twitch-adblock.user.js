@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.0.1
+// @version      1.0.2
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -780,6 +780,10 @@
     } else {
       hideBanner();
     }
+
+    if (nextMode === 'idle' || nextMode === 'ad-masked') {
+      hideInPlayerPromoPopups();
+    }
   }
 
   function handlePlayerErrorOverlay() {
@@ -1005,7 +1009,7 @@
         return;
       }
 
-      if (now - stalledSince < 2500) {
+      if (now - stalledSince < 1500) {
         return;
       }
 
@@ -1109,18 +1113,35 @@
     if (typeof GM_xmlhttpRequest === 'function') {
       try {
         const gmBridge = new BroadcastChannel(GM_BRIDGE_CHANNEL_NAME);
+        const activeGmHandles = new Map();
         gmBridge.onmessage = (event) => {
           const req = event && event.data;
-          if (!req || req.type !== 'gm-req' || !req.id || !req.url) return;
+          if (!req || !req.id) return;
 
-          GM_xmlhttpRequest({
+          if (req.type === 'gm-abort') {
+            const handle = activeGmHandles.get(req.id);
+            if (handle && typeof handle.abort === 'function') {
+              activeGmHandles.delete(req.id);
+              try {
+                handle.abort();
+              } catch {
+                // Ignorieren
+              }
+            }
+            return;
+          }
+
+          if (req.type !== 'gm-req' || !req.url) return;
+
+          const handle = GM_xmlhttpRequest({
             method: req.method || 'GET',
             url: req.url,
             headers: req.headers || {},
             data: req.body || undefined,
             anonymous: true,
-            timeout: req.timeout || 4500,
+            timeout: req.timeout || 3200,
             onload: (res) => {
+              activeGmHandles.delete(req.id);
               try {
                 gmBridge.postMessage({
                   type: 'gm-res',
@@ -1134,6 +1155,7 @@
               }
             },
             onerror: () => {
+              activeGmHandles.delete(req.id);
               try {
                 gmBridge.postMessage({
                   type: 'gm-res',
@@ -1147,6 +1169,7 @@
               }
             },
             ontimeout: () => {
+              activeGmHandles.delete(req.id);
               try {
                 gmBridge.postMessage({
                   type: 'gm-res',
@@ -1160,6 +1183,7 @@
               }
             },
             onabort: () => {
+              activeGmHandles.delete(req.id);
               try {
                 gmBridge.postMessage({
                   type: 'gm-res',
@@ -1173,6 +1197,9 @@
               }
             }
           });
+          if (handle) {
+            activeGmHandles.set(req.id, handle);
+          }
         };
       } catch {
         // Ignorieren
@@ -1407,6 +1434,11 @@
 
         const onAbort = () => {
           cleanup();
+          try {
+            gmBridgeChannel.postMessage({ type: 'gm-abort', id });
+          } catch {
+            // Ignorieren
+          }
           const err = new Error('Aborted');
           err.name = 'AbortError';
           reject(err);
@@ -1570,7 +1602,7 @@
           signal: options.signal
         });
       }
-      return gmFetch(url, Object.assign({ timeout: 2800 }, options));
+      return gmFetch(url, Object.assign({ timeout: 3200 }, options));
     }
 
     function buildProfileHeaders(profile) {
@@ -1705,13 +1737,14 @@
       const mid480 = pool.find((v) => v.height > 0 && v.height <= 480);
       if (mid480 && !candidates.some((c) => c.url === mid480.url)) {
         candidates.push(mid480);
-      }
-      const lowest = pool[pool.length - 1];
-      if (lowest && !candidates.some((c) => c.url === lowest.url)) {
-        candidates.push(lowest);
+      } else {
+        const lowest = pool[pool.length - 1];
+        if (lowest && !candidates.some((c) => c.url === lowest.url)) {
+          candidates.push(lowest);
+        }
       }
 
-      return candidates.slice(0, 3);
+      return candidates.slice(0, 2);
     }
 
     function extractFirstSegmentUrl(m3u8Text) {
@@ -2276,13 +2309,13 @@
           let winner = null;
 
           if (phase1Profiles.length > 0 && !masterController.signal.aborted) {
-            const p1 = await runWaterfallPhase(phase1Profiles, 2200);
+            const p1 = await runWaterfallPhase(phase1Profiles, 2800);
             winner = p1.winner;
             allErrors.push(...p1.errors);
           }
 
           if (!winner && phase2Profiles.length > 0 && !masterController.signal.aborted) {
-            const p2 = await runWaterfallPhase(phase2Profiles, 3000);
+            const p2 = await runWaterfallPhase(phase2Profiles, 2800);
             winner = p2.winner;
             allErrors.push(...p2.errors);
           }
