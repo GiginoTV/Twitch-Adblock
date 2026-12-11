@@ -69,12 +69,12 @@ To enable the proxy in the userscript, click the **Shield icon** in the Twitch p
 
 ## 🐛 Bug Reports & Feedback
 
-Found a bug, a stream where ads slip through, or a broken player? Please open an **[Issue on GitHub](https://github.com/GiginoTV/Twitch-Adblock/issues)** and include:
+Found a bug, a stream with ads slipping through, or a player issue? Please open an **[Issue on GitHub](https://github.com/GiginoTV/Twitch-Adblock/issues)** and include:
 
 - **Channel name** and whether it was a pre-roll or mid-roll ad
 - **Browser & Tampermonkey version**
-- **Active settings** from the popover (e.g., Strict Mode, Hide player popups, Force H.264, Proxy Mode)
-- **Console logs** (with *Debug Logging* enabled in the popover, if possible)
+- **Active settings** from the popover (e.g. Strict Mode, hide player popups, force H.264, Proxy Mode)
+- **Console logs** (ideally with *Debug Logging* enabled in the popover)
 
 ---
 

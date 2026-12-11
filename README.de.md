@@ -78,6 +78,8 @@ Einen Bug gefunden, ein Stream mit durchrutschender Werbung oder ein Player-Prob
 
 ---
 
+---
+
 ## 📄 Lizenz
 
 [MIT](LICENSE) © 2026 GiginoTV
