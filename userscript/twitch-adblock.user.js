@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.0.0
+// @version      1.0.1
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -1042,8 +1042,8 @@
           const container = getPlayerContainer();
           const reloadBtn = container
             ? container.querySelector(
-                'button[data-a-target="player-overlay-content-gate-reload"], button[aria-label*="Neu laden"], button[aria-label*="Reload"]'
-              )
+              'button[data-a-target="player-overlay-content-gate-reload"], button[aria-label*="Neu laden"], button[aria-label*="Reload"]'
+            )
             : null;
           if (reloadBtn) {
             reloadBtn.click();
@@ -1052,7 +1052,7 @@
             video.pause();
             setTimeout(() => {
               video.muted = keepMuted;
-              video.play().catch(() => {});
+              video.play().catch(() => { });
             }, 150);
           } else {
             stopPostAdWatchdog();
@@ -1074,7 +1074,7 @@
           video.pause();
           setTimeout(() => {
             video.muted = keepMuted;
-            video.play().catch(() => {});
+            video.play().catch(() => { });
           }, 150);
         } catch {
           // Ignorieren
@@ -2206,19 +2206,19 @@
       let allProfiles = Array.isArray(cfg.BACKUP_PROFILES)
         ? cfg.BACKUP_PROFILES.slice()
         : [
-            { tag: 'android-mobile-feed', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'mobile_feed', allowSource: true, useGmFetch: true },
-            { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: true },
-            { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: true },
-            { tag: 'web-pbp-auth', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false },
-            { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
-            { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
-            { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'site', allowSource: true, useGmFetch: true },
-            { tag: 'tv-client', clientId: 'ue6666qo983tsx6so1t0vnawi233wa', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
-            { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'autoplay', allowSource: false, useGmFetch: true },
-            { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: true },
-            { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
-            { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: true }
-          ];
+          { tag: 'android-mobile-feed', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'mobile_feed', allowSource: true, useGmFetch: true },
+          { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: true },
+          { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: true },
+          { tag: 'web-pbp-auth', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false },
+          { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
+          { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
+          { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'site', allowSource: true, useGmFetch: true },
+          { tag: 'tv-client', clientId: 'ue6666qo983tsx6so1t0vnawi233wa', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'autoplay', allowSource: false, useGmFetch: true },
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: true },
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: true }
+        ];
 
       // Innerhalb der ersten 90s nach Kanalöffnung PS4-Pre-Roll-Profil ganz nach vorne setzen
       if (now - channelOpenedAt <= 90_000) {
