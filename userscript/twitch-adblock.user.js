@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.0.2
+// @version      1.0.3
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -138,6 +138,7 @@
       saveReload: 'Anwenden & Neu laden',
       bannerEnabled: 'Werbe-Banner aktiviert',
       bannerDisabled: 'Werbe-Banner deaktiviert',
+      no2kBackupHint: "2K-Stream ohne 2K-Backup – 'H.264 erzwingen' im Menü aktivieren für werbefreie Backups",
       invalidProxyUrl: 'Bitte eine gültige Proxy-URL eingeben.',
       savedReloading: 'Gespeichert – Seite wird neu geladen...'
     },
@@ -168,6 +169,7 @@
       saveReload: 'Apply & Reload',
       bannerEnabled: 'Ad banner enabled',
       bannerDisabled: 'Ad banner disabled',
+      no2kBackupHint: "2K stream has no 2K backup – enable 'Force H.264' in menu for ad-free backups",
       invalidProxyUrl: 'Please enter a valid Proxy URL.',
       savedReloading: 'Saved – reloading page...'
     }
@@ -181,6 +183,7 @@
   // ============================================================================
   const STATUS_CHANNEL_NAME = `twitch-hybrid-adblock-status-${TAB_ID}`;
   const GM_BRIDGE_CHANNEL_NAME = `twitch-adblock-gm-bridge-${TAB_ID}`;
+  let mainStatusChannel = null;
   let lastStatus = { mode: 'idle', label: '', resolution: '' };
   let lastBackupResolution = '';
   let shieldBtnEl = null;
@@ -537,7 +540,15 @@
     return toastEl;
   }
 
-  function hideBanner() {
+  let priorityToastUntil = 0;
+
+  function hideBanner(force = false) {
+    if (!force && Date.now() < priorityToastUntil) {
+      return;
+    }
+    if (force) {
+      priorityToastUntil = 0;
+    }
     if (toastTimer !== null) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -744,21 +755,8 @@
   let autoMutedActive = false;
   let savedUserMuted = false;
 
-  function applyStrictMute(shouldMute) {
-    const video = document.querySelector('video');
-    if (!video) return;
-    if (shouldMute) {
-      if (!autoMutedActive) {
-        savedUserMuted = Boolean(video.muted);
-        autoMutedActive = true;
-      }
-      if (!video.muted) {
-        video.muted = true;
-      }
-    } else if (autoMutedActive) {
-      video.muted = savedUserMuted;
-      autoMutedActive = false;
-    }
+  function applyStrictMute(_shouldMute) {
+    // Deaktiviert: Das Userscript schaltet den Stream-Ton niemals automatisch stumm.
   }
 
   function updateUiStatusDisplay(prevMode, nextMode, label) {
@@ -771,7 +769,10 @@
     }
     refreshPopoverLiveStatus();
 
-    applyStrictMute(nextMode === 'ad-masked' && CONFIG.STRICT_MODE);
+    document.documentElement.classList.toggle(
+      'tw-hab-hide-pbp',
+      CONFIG.HIDE_PLAYER_POPUPS && (nextMode === 'ad-masked' || nextMode === 'backup')
+    );
 
     if (nextMode === 'backup') {
       showBanner('backup', t('bannerBlocking'), 0);
@@ -791,11 +792,16 @@
     if (!container) return false;
 
     const overlayText = container.textContent || '';
+    let code = '';
     const errMatch = overlayText.match(/#(1000|2000|3000|4000)\b/);
-    if (!errMatch) return false;
-
-    const code = errMatch[1];
-    hideBanner();
+    if (errMatch) {
+      code = errMatch[1];
+    } else if (/CHUNK_DEMUXER_ERROR_APPEND_FAILED/i.test(overlayText)) {
+      code = '4000';
+    } else {
+      return false;
+    }
+    hideBanner(true);
     applyStrictMute(false);
     if (lastStatus.mode !== 'idle') {
       lastStatus = { mode: 'idle', label: '' };
@@ -842,8 +848,40 @@
       [data-a-target="video-player"] [data-a-target="video-ad-countdown"],
       [data-a-target="video-player"] [data-a-target="player-overlay-ad-banner"],
       [data-a-target="video-player"] .ad-banner,
-      [data-a-target="video-player"] [data-test-selector="ad-banner-default-text"] {
+      [data-a-target="video-player"] [data-test-selector="ad-banner-default-text"],
+      .video-player__container [class*="channel-leaderboard"],
+      .video-player__container [class*="ads-upsell"],
+      [data-a-target="video-player"] [class*="channel-leaderboard"],
+      [data-a-target="video-player"] [class*="ads-upsell"],
+      [data-a-target="player-overlay-ad-banner"],
+      [data-test-selector="ad-banner-default-text"],
+      [data-a-target="picture-by-picture-player"],
+      .picture-by-picture-player,
+      .right-column [class*="picture-by-picture"],
+      .channel-root__right-column [class*="picture-by-picture"],
+      [data-a-target="right-column-chat-bar"] [class*="picture-by-picture"] {
         display: none !important;
+      }
+      .video-player__container video,
+      [data-a-target="video-player"] video,
+      .video-player__container [class*="stream-display-ad"] ~ div:not(.player-controls):not([class*="tw-hab-"]),
+      .video-player__container [data-test-selector="stream-display-ad"] ~ div:not(.player-controls):not([class*="tw-hab-"]),
+      [data-a-target="video-player"] [class*="stream-display-ad"] ~ div:not(.player-controls):not([class*="tw-hab-"]),
+      [data-a-target="video-player"] [data-test-selector="stream-display-ad"] ~ div:not(.player-controls):not([class*="tw-hab-"]),
+      .tw-hab-hide-pbp .video-player__container video,
+      .tw-hab-hide-pbp [data-a-target="video-player"] video {
+        width: 100% !important;
+        height: 100% !important;
+        max-width: 100% !important;
+        max-height: 100% !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        transform: none !important;
+        object-fit: contain !important;
       }
     `;
     host.appendChild(style);
@@ -874,7 +912,8 @@
     const container = getPlayerContainer();
     if (!container) return;
 
-    const promoTextRegex = /\b(Verpass nie wieder|Never miss a moment|Abonniere|Abonnieren|Subscribe|Turbo|Werbefrei|Ad-free)\b/i;
+    const promoTextRegex =
+      /\b(Verpass nie wieder|Never miss a moment|Abonniere|Abonnieren|Subscribe|Turbo|Werbefrei|Ad-free|Möchtest du mehr Emotes|Want more emotes|Prime Benefits|Prime-Vorteile|Hast du die Werbung satt|Tired of ads|Live ohne Werbung|Watch ad-free)\b/i;
     const candidates = new Set(
       container.querySelectorAll(
         '[data-a-target="subscribe-button"], [data-a-target*="promo"], a[href*="/turbo"], a[href*="/subscriptions"], button[aria-label*="Subscribe"], button[aria-label*="Abonnieren"]'
@@ -916,6 +955,102 @@
         }
       }
     });
+
+    // Inline-Style-Reset gegen L-Bar / Display-Ad-Verkleinerung des Video-Elements
+    const video = container.querySelector('video');
+    if (video) {
+      const hasDisplayAd = Boolean(
+        container.querySelector('[data-test-selector="stream-display-ad"], .stream-display-ad__container')
+      );
+      const vs = video.style;
+      const hasShrinkingStyle = Boolean(
+        (vs.width && vs.width !== '100%') ||
+          (vs.height && vs.height !== '100%') ||
+          (vs.transform && vs.transform !== 'none') ||
+          (vs.top && vs.top !== '0px' && vs.top !== '0') ||
+          (vs.left && vs.left !== '0px' && vs.left !== '0')
+      );
+
+      if (hasDisplayAd || hasShrinkingStyle) {
+        let cur = video;
+        let depth = 0;
+        while (cur && cur !== container && depth < 6) {
+          if (
+            !cur.classList.contains('player-controls') &&
+            !(typeof cur.className === 'string' && cur.className.includes('tw-hab-'))
+          ) {
+            cur.style.setProperty('width', '100%', 'important');
+            cur.style.setProperty('height', '100%', 'important');
+            cur.style.setProperty('max-width', '100%', 'important');
+            cur.style.setProperty('max-height', '100%', 'important');
+            cur.style.setProperty('top', '0', 'important');
+            cur.style.setProperty('left', '0', 'important');
+            cur.style.setProperty('right', '0', 'important');
+            cur.style.setProperty('bottom', '0', 'important');
+            cur.style.setProperty('margin', '0', 'important');
+            cur.style.setProperty('padding', '0', 'important');
+            cur.style.setProperty('transform', 'none', 'important');
+          }
+          cur = cur.parentElement;
+          depth += 1;
+        }
+      }
+    }
+  }
+
+  let lastReportedVideoHeight = 0;
+  let lastReportedVideoChannel = '';
+
+  function detectAndBroadcastPlaybackQuality() {
+    const channel = getChannelFromLocation() || lastNavigatedChannel || '';
+    if (!channel || !mainStatusChannel) return;
+
+    const video = document.querySelector('video');
+    let videoHeight = video && Number.isFinite(video.videoHeight) ? video.videoHeight : 0;
+    let is2k = videoHeight >= 1440;
+
+    if (!is2k) {
+      try {
+        const storedQuality = pageWindow.localStorage ? pageWindow.localStorage.getItem('video-quality') : '';
+        if (storedQuality && /(1440|2160)/.test(storedQuality)) {
+          is2k = true;
+          videoHeight = Math.max(videoHeight, 1440);
+        }
+      } catch {
+        // localStorage nicht verfügbar
+      }
+    }
+
+    if (!is2k) {
+      const container = getPlayerContainer();
+      const qualityEl = container
+        ? container.querySelector('[data-a-target="player-settings-menu-item-quality"], [data-a-target="player-settings-button"]')
+        : null;
+      const qText = qualityEl ? qualityEl.textContent || '' : '';
+      if (/\b(1440p|2160p)\b/i.test(qText)) {
+        is2k = true;
+        videoHeight = Math.max(videoHeight, 1440);
+      }
+    }
+
+    if (channel === lastReportedVideoChannel && videoHeight === lastReportedVideoHeight) {
+      return;
+    }
+
+    if (videoHeight > 0 || is2k || channel !== lastReportedVideoChannel) {
+      lastReportedVideoChannel = channel;
+      lastReportedVideoHeight = videoHeight;
+      try {
+        mainStatusChannel.postMessage({
+          type: 'playback-quality',
+          channel,
+          is2k,
+          videoHeight
+        });
+      } catch {
+        // Ignorieren
+      }
+    }
   }
 
   function mountPlayerUi() {
@@ -928,6 +1063,7 @@
       ensurePopoverElement();
     }
     hideInPlayerPromoPopups();
+    detectAndBroadcastPlaybackQuality();
     if (lastStatus.mode === 'backup' || lastStatus.mode === 'ad-masked') {
       handlePlayerErrorOverlay();
     }
@@ -936,6 +1072,7 @@
   function initPlayerUiObserver() {
     const startObserver = () => {
       mountPlayerUi();
+      setInterval(detectAndBroadcastPlaybackQuality, 1500);
       const observer = new MutationObserver((mutations) => {
         if (CONFIG.HIDE_PLAYER_POPUPS) {
           const container = getPlayerContainer();
@@ -1087,13 +1224,20 @@
     }, 1000);
   }
 
-  let mainStatusChannel = null;
   if (typeof BroadcastChannel === 'function') {
     try {
       mainStatusChannel = new BroadcastChannel(STATUS_CHANNEL_NAME);
       mainStatusChannel.onmessage = (event) => {
         const data = event && event.data;
-        if (!data || data.type !== 'status') return;
+        if (!data) return;
+        if (data.type === '2k-no-backup-hint') {
+          if (CONFIG.SHOW_STATUS_BADGE) {
+            priorityToastUntil = Date.now() + 6000;
+            showBanner('backup', t('no2kBackupHint'), 6000);
+          }
+          return;
+        }
+        if (data.type !== 'status') return;
         const previousMode = lastStatus.mode;
         const nextMode = data.mode || 'idle';
         lastStatus = { mode: nextMode, label: data.label || '' };
@@ -1212,6 +1356,8 @@
     const nextChannel = getChannelFromLocation();
     if (!nextChannel || nextChannel === lastNavigatedChannel) return;
     lastNavigatedChannel = nextChannel;
+    lastReportedVideoHeight = 0;
+    lastReportedVideoChannel = nextChannel;
     CONFIG.INITIAL_CHANNEL = nextChannel;
     lastBackupResolution = '';
     refreshPopoverLiveStatus();
@@ -1294,9 +1440,20 @@
     let activeWaterfallPromise = null;
     let activeWaterfallChannel = '';
     const playlistCodecMap = new Map();
+    const playlistResolutionMap = new Map();
+    const failedBackupProfiles = new Set();
     const cleanSegmentMap = new Map(); // liveSeq:<n> / pdt:<iso> -> { url, expiresAt }
     const blockedAdSegmentUrls = new Map(); // segmentUrl -> expiresAt
     let activeVideoCodec = '';
+    let highResVideoCodec = '';
+    let activeStreamHeight = 0;
+    let maxMasterHeight = 0;
+    let channelHas2kVariant = false;
+    let domPlaybackIs2k = false;
+    let domPlaybackHeight = 0;
+    let loggedDom2kGuard = false;
+    let shown2kNoBackupHint = false;
+    let lastActiveBackupProfile = '';
     let lastSupportedCodecs = 'av1,h265,h264';
     let lastTranscodeMode = '';
     let loggedAdMasked = false;
@@ -1328,9 +1485,20 @@
       warmBackupSessions = [];
       backupCooldownUntil = 0;
       playlistCodecMap.clear();
+      playlistResolutionMap.clear();
+      failedBackupProfiles.clear();
       cleanSegmentMap.clear();
       blockedAdSegmentUrls.clear();
       activeVideoCodec = '';
+      highResVideoCodec = '';
+      activeStreamHeight = 0;
+      maxMasterHeight = 0;
+      channelHas2kVariant = false;
+      domPlaybackIs2k = false;
+      domPlaybackHeight = 0;
+      loggedDom2kGuard = false;
+      shown2kNoBackupHint = false;
+      lastActiveBackupProfile = '';
       lastSupportedCodecs = 'av1,h265,h264';
       lastTranscodeMode = '';
       loggedAdMasked = false;
@@ -1351,7 +1519,53 @@
           if (!data) return;
           if (data.type === 'channel' && typeof data.channel === 'string') {
             resetChannelState(data.channel.toLowerCase(), 'SPA/Broadcast');
+          } else if (data.type === 'master-meta' && data.channel === currentChannel) {
+            if (typeof data.maxMasterHeight === 'number' && data.maxMasterHeight > maxMasterHeight) {
+              maxMasterHeight = data.maxMasterHeight;
+            }
+            if (data.has2k) {
+              channelHas2kVariant = true;
+            }
+            if (data.highResVideoCodec) {
+              highResVideoCodec = data.highResVideoCodec;
+            }
+            if (Array.isArray(data.entries)) {
+              for (let i = 0; i < data.entries.length; i += 1) {
+                const entry = data.entries[i];
+                if (!entry || !entry.url) continue;
+                if (entry.codec) {
+                  playlistCodecMap.set(entry.url, entry.codec);
+                  playlistCodecMap.set(entry.normKey, entry.codec);
+                }
+                if (entry.height > 0) {
+                  playlistResolutionMap.set(entry.url, entry.height);
+                  playlistResolutionMap.set(entry.normKey, entry.height);
+                }
+              }
+            }
+          } else if (data.type === 'playback-quality' && (!data.channel || data.channel === currentChannel)) {
+            const nextHeight = Number(data.videoHeight) || 0;
+            const nextIs2k = Boolean(data.is2k) || nextHeight >= 1440;
+            if (nextHeight > 0) {
+              domPlaybackHeight = nextHeight;
+            }
+            if (nextIs2k && !domPlaybackIs2k) {
+              domPlaybackIs2k = true;
+              logDebug(
+                'info',
+                `2K-Wiedergabe im Player erkannt (${domPlaybackHeight}p) – 2K-Schutz für "${currentChannel}" aktiv`
+              );
+            } else if (!nextIs2k && nextHeight > 0 && nextHeight < 1440) {
+              domPlaybackIs2k = false;
+            }
           } else if (data.type === 'player-error') {
+            if (data.code === '4000' && lastActiveBackupProfile) {
+              failedBackupProfiles.add(lastActiveBackupProfile);
+              logDebug(
+                'warn',
+                `Profil "${lastActiveBackupProfile}" wegen Fehler #4000 für Kanal "${currentChannel}" gesperrt`
+              );
+            }
             adActive = false;
             wasServingBackup = false;
             backupSession = null;
@@ -1680,24 +1894,61 @@
       }
     }
 
-    function recordMasterPlaylistCodecs(masterText) {
+    function recordMasterPlaylistCodecs(masterText, channel) {
       if (!masterText || !masterText.includes('#EXT-X-STREAM-INF:')) return;
       const lines = masterText.split(/\r?\n/);
+      const entries = [];
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i].trim();
         if (!line.startsWith('#EXT-X-STREAM-INF:')) continue;
         const codec = detectVideoCodecFamily(line);
-        if (!codec) continue;
+        const resMatch = line.match(/RESOLUTION=\d+x(\d+)/i);
+        const height = resMatch ? Number.parseInt(resMatch[1], 10) : 0;
         const nextUrl = (lines[i + 1] || '').trim();
         if (!nextUrl || nextUrl.startsWith('#')) continue;
-        playlistCodecMap.set(nextUrl, codec);
-        playlistCodecMap.set(normalizeMediaUrlKey(nextUrl), codec);
+        const normKey = normalizeMediaUrlKey(nextUrl);
+        if (codec) {
+          playlistCodecMap.set(nextUrl, codec);
+          playlistCodecMap.set(normKey, codec);
+        }
+        if (height > 0) {
+          playlistResolutionMap.set(nextUrl, height);
+          playlistResolutionMap.set(normKey, height);
+          if (height > maxMasterHeight) {
+            maxMasterHeight = height;
+          }
+          if (height >= 1440) {
+            channelHas2kVariant = true;
+            if (codec) {
+              highResVideoCodec = codec;
+            }
+          }
+        }
+        if (codec || height > 0) {
+          entries.push({ url: nextUrl, normKey, codec, height });
+        }
+      }
+
+      if (statusChannel && entries.length > 0) {
+        try {
+          statusChannel.postMessage({
+            type: 'master-meta',
+            channel: channel || currentChannel,
+            maxMasterHeight,
+            has2k: channelHas2kVariant,
+            highResVideoCodec,
+            entries
+          });
+        } catch {
+          // Ignorieren
+        }
       }
     }
 
-    function selectCandidateVariantsFromMaster(masterText, requiredCodec) {
+    function selectCandidateVariantsFromMaster(masterText, requiredCodec, currentHeight, has2k) {
       const lines = masterText.split(/\r?\n/);
       const variants = [];
+      const is2kStream = (currentHeight >= 1440 || Boolean(has2k)) && !cfg.FORCE_H264_COMPAT;
 
       for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i].trim();
@@ -1708,7 +1959,7 @@
         if (/VIDEO="audio_only"/i.test(line)) continue;
 
         const codec = detectVideoCodecFamily(line);
-        if (requiredCodec && codec && codec !== requiredCodec) {
+        if (requiredCodec && ((codec && codec !== requiredCodec) || (is2kStream && !codec))) {
           continue;
         }
 
@@ -1716,6 +1967,10 @@
         const resMatch = line.match(/RESOLUTION=(\d+)x(\d+)/i);
         const bandwidth = bwMatch ? Number.parseInt(bwMatch[1], 10) : 0;
         const height = resMatch ? Number.parseInt(resMatch[2], 10) : 0;
+
+        if (is2kStream && (height < 1440 || codec === 'h264')) {
+          continue;
+        }
 
         variants.push({
           url: nextUrl,
@@ -2028,6 +2283,31 @@
       }
     }
 
+    // Pro Kanal: 2K-Wasserfall überspringen, nachdem ein kompletter Durchlauf kein >=1440p-Backup fand.
+    // Kanalgebunden gespeichert, damit ein Kanalwechsel das Flag automatisch zurücksetzt.
+    let skip2kWaterfallForChannel = false;
+    let skip2kWaterfallChannelName = '';
+
+    function isSkip2kWaterfallActive(channel) {
+      if (skip2kWaterfallChannelName !== channel) {
+        skip2kWaterfallForChannel = false;
+        skip2kWaterfallChannelName = channel;
+      }
+      return skip2kWaterfallForChannel;
+    }
+
+    function is2kPlaybackActive() {
+      if (cfg.FORCE_H264_COMPAT) return false;
+      if (domPlaybackIs2k || domPlaybackHeight >= 1440 || activeStreamHeight >= 1440) {
+        return true;
+      }
+      if (channelHas2kVariant) {
+        const userForcedLower = domPlaybackHeight > 0 && domPlaybackHeight < 1440;
+        return !userForcedLower;
+      }
+      return false;
+    }
+
     async function fetchBackupForProfile(channel, profile, signal) {
       const tag = profile.tag || 'web';
       const clientId = profile.clientId || cfg.TWITCH_CLIENT_ID || 'kimne78kx3ncx6brgo4mv6wki5h1ko';
@@ -2076,9 +2356,27 @@
         const masterText = await masterRes.text();
         if (!masterText.includes('#EXTM3U')) throw new Error('Ungültiges Master-Manifest');
 
-        const requiredCodec = cfg.FORCE_H264_COMPAT ? 'h264' : activeVideoCodec;
-        const candidates = selectCandidateVariantsFromMaster(masterText, requiredCodec);
+        const is2kActive = is2kPlaybackActive();
+        const requiredCodec = cfg.FORCE_H264_COMPAT
+          ? 'h264'
+          : is2kActive
+            ? highResVideoCodec ||
+              (activeVideoCodec === 'hevc' || activeVideoCodec === 'av1' ? activeVideoCodec : '')
+            : activeVideoCodec;
+        const effectiveHeight = Math.max(activeStreamHeight, domPlaybackHeight);
+        const candidates = selectCandidateVariantsFromMaster(
+          masterText,
+          requiredCodec,
+          effectiveHeight,
+          is2kActive
+        );
         if (candidates.length === 0) {
+          if (is2kActive) {
+            logDebug(
+              'info',
+              `2K-Schutz (${label}, Player: ${effectiveHeight || '?'}p): keine kompatible >=1440p-Variante – übersprungen`
+            );
+          }
           throw new Error(
             requiredCodec ? `Keine ${requiredCodec.toUpperCase()}-Variante gefunden` : 'Keine Variante gefunden'
           );
@@ -2154,7 +2452,9 @@
 
     async function pollWarmBackupSessions(channel) {
       const now = Date.now();
-      warmBackupSessions = warmBackupSessions.filter((s) => s.channel === channel && s.expiresAt > now);
+      warmBackupSessions = warmBackupSessions.filter(
+        (s) => s.channel === channel && s.expiresAt > now && !failedBackupProfiles.has(s.profileLabel)
+      );
       if (warmBackupSessions.length === 0) return null;
 
       const controller = new AbortController();
@@ -2176,8 +2476,10 @@
           })
         );
         controller.abort();
+        lastActiveBackupProfile = hit.session.profileLabel || '';
         backupSession = {
           channel,
+          profileLabel: hit.session.profileLabel || '',
           mediaUrl: hit.session.mediaUrl,
           playerType: hit.session.playerType,
           resolution: hit.session.resolution,
@@ -2198,8 +2500,13 @@
     async function tryFetchBackupPlaylist(channel) {
       const now = Date.now();
 
-      // 1. Gecachte Backup-Session wiederverwenden, solange gültig & werbefrei
-      if (backupSession && backupSession.channel === channel && backupSession.expiresAt > now) {
+      // 1. Gecachte Backup-Session wiederverwenden, solange gültig, nicht gesperrt & werbefrei
+      if (
+        backupSession &&
+        backupSession.channel === channel &&
+        backupSession.expiresAt > now &&
+        !failedBackupProfiles.has(backupSession.profileLabel)
+      ) {
         const cacheController = new AbortController();
         const cacheTimer = setTimeout(() => cacheController.abort(), 2000);
         try {
@@ -2210,6 +2517,7 @@
           if (cachedRes.ok) {
             const cachedText = await cachedRes.text();
             if (cachedText.includes('#EXTM3U') && !hasAdMarkers(cachedText)) {
+              lastActiveBackupProfile = backupSession.profileLabel || '';
               return { text: cachedText, resolution: backupSession.resolution };
             }
           }
@@ -2234,6 +2542,12 @@
       if (now < backupCooldownUntil) {
         return null;
       }
+
+      const playback2k = is2kPlaybackActive();
+      if (playback2k && isSkip2kWaterfallActive(channel)) {
+        return null;
+      }
+      const phaseBudgetMs = playback2k ? 1200 : 2800;
 
       // 3. Zwei-Phasen-Wasserfall: Phase 1 (HD-Profile, 1500 ms) -> Phase 2 (Low-Res-Fallbacks)
       let allProfiles = Array.isArray(cfg.BACKUP_PROFILES)
@@ -2265,14 +2579,25 @@
         });
       }
 
+      const getProfileKey = (p) =>
+        `${p.tag || 'web'}:${p.playerType}/${p.platform || 'web'}${p.allowSource === false ? '(no-src)' : ''}`;
+      const activeProfiles = allProfiles.filter((p) => {
+        const key = getProfileKey(p);
+        if (failedBackupProfiles.has(key)) {
+          logDebug('info', `Überspringe gesperrtes Profil "${key}" für Kanal "${channel}"`);
+          return false;
+        }
+        return true;
+      });
+
       const isLowResProfile = (p) =>
         p.playerType === 'picture-by-picture' ||
         p.playerType === 'autoplay' ||
         p.playerType === 'embed' ||
         p.allowSource === false;
 
-      const phase1Profiles = allProfiles.filter((p) => !isLowResProfile(p));
-      const phase2Profiles = allProfiles.filter((p) => isLowResProfile(p));
+      const phase1Profiles = activeProfiles.filter((p) => !isLowResProfile(p));
+      const phase2Profiles = activeProfiles.filter((p) => isLowResProfile(p));
 
       const masterController = new AbortController();
       activeWaterfallController = masterController;
@@ -2309,13 +2634,13 @@
           let winner = null;
 
           if (phase1Profiles.length > 0 && !masterController.signal.aborted) {
-            const p1 = await runWaterfallPhase(phase1Profiles, 2800);
+            const p1 = await runWaterfallPhase(phase1Profiles, phaseBudgetMs);
             winner = p1.winner;
             allErrors.push(...p1.errors);
           }
 
           if (!winner && phase2Profiles.length > 0 && !masterController.signal.aborted) {
-            const p2 = await runWaterfallPhase(phase2Profiles, 2800);
+            const p2 = await runWaterfallPhase(phase2Profiles, phaseBudgetMs);
             winner = p2.winner;
             allErrors.push(...p2.errors);
           }
@@ -2326,8 +2651,10 @@
 
           if (winner) {
             backupCooldownUntil = 0;
+            lastActiveBackupProfile = winner.profileLabel || '';
             backupSession = {
               channel,
+              profileLabel: winner.profileLabel || '',
               mediaUrl: winner.mediaUrl,
               playerType: winner.playerType,
               resolution: winner.resolution,
@@ -2346,6 +2673,19 @@
           if (cfg.DEBUG_MODE) {
             logDebug('warn', `Backup-Varianten fehlgeschlagen (8s Cooldown): ${allErrors.join(' | ')}`);
           }
+          if (is2kPlaybackActive()) {
+            isSkip2kWaterfallActive(channel);
+            skip2kWaterfallForChannel = true;
+            logDebug('info', `2K: kein >=1440p-Backup für "${channel}" – Wasserfall wird für diesen Kanal übersprungen`);
+          }
+          if (is2kPlaybackActive() && !shown2kNoBackupHint && statusChannel) {
+            shown2kNoBackupHint = true;
+            try {
+              statusChannel.postMessage({ type: '2k-no-backup-hint', channel });
+            } catch {
+              // Ignorieren
+            }
+          }
           return null;
         } finally {
           if (activeWaterfallController === masterController) {
@@ -2360,17 +2700,23 @@
     }
 
     async function handleMediaPlaylist(input, init, url) {
-      const detectedCodec =
-        playlistCodecMap.get(url) || playlistCodecMap.get(normalizeMediaUrlKey(url)) || '';
+      const normUrl = normalizeMediaUrlKey(url);
+      const detectedCodec = playlistCodecMap.get(url) || playlistCodecMap.get(normUrl) || '';
       if (detectedCodec) {
         activeVideoCodec = detectedCodec;
+      }
+      const detectedHeight = playlistResolutionMap.get(url) || playlistResolutionMap.get(normUrl) || 0;
+      if (detectedHeight > 0) {
+        activeStreamHeight = detectedHeight;
+      } else if (activeStreamHeight === 0 && maxMasterHeight >= 1440 && activeVideoCodec !== 'h264') {
+        activeStreamHeight = maxMasterHeight;
       }
 
       if (!loggedFirstMediaPlaylist) {
         loggedFirstMediaPlaylist = true;
         logDebug(
           'info',
-          `Erste Media-Playlist abgefangen für "${currentChannel || 'unbekannt'}" (Codec: ${activeVideoCodec || 'unbekannt'}): ${url}`
+          `Erste Media-Playlist abgefangen für "${currentChannel || 'unbekannt'}" (Codec: ${activeVideoCodec || 'unbekannt'}, Höhe: ${activeStreamHeight || '?'}p): ${url}`
         );
       }
 
@@ -2405,6 +2751,13 @@
 
       if (!adActive) {
         adActive = true;
+        if (is2kPlaybackActive() && (domPlaybackIs2k || domPlaybackHeight >= 1440) && !loggedDom2kGuard) {
+          loggedDom2kGuard = true;
+          logDebug(
+            'info',
+            `2K-Schutz über Player-Auflösung (${domPlaybackHeight}p) aktiv – blockiere inkompatible 1080p/H.264-Backups`
+          );
+        }
         logDebug('warn', `Werbung im Manifest erkannt ("${currentChannel}") – starte Backup-Wasserfall`);
       }
 
@@ -2495,7 +2848,7 @@
 
       if (!res.ok) return res;
       const masterText = await res.text();
-      recordMasterPlaylistCodecs(masterText);
+      recordMasterPlaylistCodecs(masterText, channel);
       return createPlaylistResponse(masterText, res.status, res.statusText);
     }
 
