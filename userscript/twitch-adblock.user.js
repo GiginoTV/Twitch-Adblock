@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.2.4
+// @version      1.2.5
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -731,7 +731,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.4</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.5</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -987,6 +987,16 @@
       [data-a-target="video-player"] [class*="ads-upsell"],
       [data-a-target="player-overlay-ad-banner"],
       [data-test-selector="ad-banner-default-text"],
+      .video-player__container [data-a-target*="ad-notice"],
+      .video-player__container [data-test-selector*="ad-notice"],
+      .video-player__container [data-a-target*="learn-more"],
+      .video-player__container [data-test-selector*="learn-more"],
+      .video-player__container .video-player__overlay a[target="_blank"][rel*="noopener"],
+      [data-a-target="video-player"] [data-a-target*="ad-notice"],
+      [data-a-target="video-player"] [data-test-selector*="ad-notice"],
+      [data-a-target="video-player"] [data-a-target*="learn-more"],
+      [data-a-target="video-player"] [data-test-selector*="learn-more"],
+      [data-a-target="video-player"] .video-player__overlay a[target="_blank"][rel*="noopener"],
       [data-a-target="picture-by-picture-player"],
       .picture-by-picture-player,
       .right-column [class*="picture-by-picture"],
@@ -1087,6 +1097,36 @@
         }
       }
     });
+
+    // Schwebende Ad-UI-Badges ("Werbung ⓘ", "Weitere Informationen" / "Learn More") im Player-Overlay ausblenden
+    const adBadgeRegex = /^(Werbung|Ad|Anzeige|Weitere Informationen|Learn More)$/i;
+    const badgeNodes = container.querySelectorAll('button, a, div, span');
+    for (let i = 0; i < badgeNodes.length; i += 1) {
+      const node = badgeNodes[i];
+      if (!node || !node.isConnected) continue;
+      if (node.dataset && node.dataset.twHabHidden === '1') continue;
+      if (node.closest('[data-tw-hab-hidden="1"]')) continue;
+      if (isProtectedPlayerElement(node, container)) continue;
+
+      const txt = (node.textContent || '').trim();
+      if (!txt || txt.length > 32 || !adBadgeRegex.test(txt)) continue;
+
+      let target = node;
+      let steps = 0;
+      while (target.parentElement && target.parentElement !== container && steps < 3) {
+        const parent = target.parentElement;
+        if (isProtectedPlayerElement(parent, container)) break;
+        const parentLen = (parent.textContent || '').trim().length;
+        if (parentLen > 40) break;
+        target = parent;
+        steps += 1;
+      }
+
+      if (!isProtectedPlayerElement(target, container) && target.dataset.twHabHidden !== '1') {
+        target.dataset.twHabHidden = '1';
+        target.style.setProperty('display', 'none', 'important');
+      }
+    }
 
     // Inline-Style-Reset gegen L-Bar / Display-Ad-Verkleinerung des Video-Elements
     const video = container.querySelector('video');
