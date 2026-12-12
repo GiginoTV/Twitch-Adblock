@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.2.2
+// @version      1.2.3
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -731,7 +731,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.2</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.3</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -2636,11 +2636,12 @@
           omitCredentials
         );
 
-        const is2kActive = is2kPlaybackActive();
+        const skip2k = isSkip2kWaterfallActive(channel);
+        const is2kActive = skip2k ? false : is2kPlaybackActive();
         const forceH264 = Boolean(cfg.FORCE_H264_COMPAT) || sessionForceH264;
         const backupCodecs = forceH264
           ? 'h264'
-          : !is2kActive && activeVideoCodec === 'h264'
+          : skip2k || (!is2kActive && activeVideoCodec === 'h264')
             ? 'h264,av1,h265'
             : lastSupportedCodecs || 'av1,h265,h264';
 
@@ -3299,7 +3300,9 @@
   function isTargetPlayerWorker(urlStr) {
     return (
       urlStr.startsWith('blob:') ||
-      /amazon-ivs|wasmworker|twitch.*worker|hls.*worker/i.test(urlStr)
+      urlStr.startsWith('/') ||
+      /amazon-ivs|wasmworker|twitch.*worker|hls.*worker/i.test(urlStr) ||
+      /^https?:\/\/[^/]*(twitch\.tv|twitchcdn\.net|ttvnw\.net|jtvnw\.net|cloudfront\.net)\//i.test(urlStr)
     );
   }
 
@@ -3325,7 +3328,18 @@ installFetchHook(${configJson}, 'Worker');
 try {
   importScripts(${safeUrlJson});
 } catch (err) {
-  console.warn('[TwitchAdblock][Worker] importScripts fehlgeschlagen:', err);
+  try {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', ${safeUrlJson}, false);
+    xhr.send();
+    if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) {
+      (0, eval)(xhr.responseText);
+    } else {
+      console.warn('[TwitchAdblock][Worker] importScripts & XHR-Fallback fehlgeschlagen:', err, xhr.status);
+    }
+  } catch (xhrErr) {
+    console.warn('[TwitchAdblock][Worker] importScripts & XHR-Fallback fehlgeschlagen:', err, xhrErr);
+  }
 }
 `;
   }
