@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.2.0
+// @version      1.2.2
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -140,6 +140,7 @@
       bannerEnabled: 'Werbe-Banner aktiviert',
       bannerDisabled: 'Werbe-Banner deaktiviert',
       no2kBackupHint: "2K-Stream ohne 2K-Backup – 'H.264 erzwingen' im Menü aktivieren für werbefreie Backups",
+      error4000H264Hint: "Codec-Fehler #4000 erkannt – 'H.264 erzwingen' im Menü aktivieren für ältere GPUs",
       invalidProxyUrl: 'Bitte eine gültige Proxy-URL eingeben.',
       savedReloading: 'Gespeichert – Seite wird neu geladen...'
     },
@@ -172,6 +173,7 @@
       bannerEnabled: 'Ad banner enabled',
       bannerDisabled: 'Ad banner disabled',
       no2kBackupHint: "2K stream has no 2K backup – enable 'Force H.264' in menu for ad-free backups",
+      error4000H264Hint: "Codec error #4000 detected – enable 'Force H.264' in menu for older GPUs",
       invalidProxyUrl: 'Please enter a valid Proxy URL.',
       savedReloading: 'Saved – reloading page...'
     }
@@ -729,7 +731,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.0</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.2</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -929,6 +931,10 @@
     }
     hideBanner(true);
     applyStrictMute(false);
+    if (code === '4000' && !CONFIG.FORCE_H264_COMPAT && CONFIG.SHOW_STATUS_BADGE) {
+      priorityToastUntil = Date.now() + 7000;
+      showBanner('backup', t('error4000H264Hint'), 7000);
+    }
     if (lastStatus.mode !== 'idle') {
       lastStatus = { mode: 'idle', label: '' };
       if (shieldBtnEl) {
@@ -1591,6 +1597,7 @@
     let cleanPlaylistStreak = 0;
     let lastAdDetectedAt = 0;
     let preRollCutCount = 0;
+    let sessionForceH264 = false;
     let statusChannel = null;
 
     function resetChannelState(nextChannel, sourceLabel) {
@@ -1696,12 +1703,15 @@
               domPlaybackIs2k = false;
             }
           } else if (data.type === 'player-error') {
-            if (data.code === '4000' && lastActiveBackupProfile) {
-              failedBackupProfiles.add(lastActiveBackupProfile);
-              logDebug(
-                'warn',
-                `Profil "${lastActiveBackupProfile}" wegen Fehler #4000 für Kanal "${currentChannel}" gesperrt`
-              );
+            if (data.code === '4000') {
+              sessionForceH264 = true;
+              if (lastActiveBackupProfile) {
+                failedBackupProfiles.add(lastActiveBackupProfile);
+                logDebug(
+                  'warn',
+                  `Profil "${lastActiveBackupProfile}" wegen Fehler #4000 für Kanal "${currentChannel}" gesperrt`
+                );
+              }
             }
             adActive = false;
             wasServingBackup = false;
@@ -1851,6 +1861,48 @@
         logger(prefix, message);
       }
     }
+
+    function createSilentBlackTsSegment() {
+      const ts = new Uint8Array(188 * 3);
+      ts.fill(0xff);
+
+      // 1. PAT (PID 0x0000 -> PMT PID 0x1000)
+      const pat = [
+        0x47, 0x40, 0x00, 0x10, 0x00,
+        0x00, 0xb0, 0x0d, 0x00, 0x01, 0xc1, 0x00, 0x00,
+        0x00, 0x01, 0xf0, 0x00,
+        0x2a, 0xb1, 0x04, 0xb2
+      ];
+      ts.set(pat, 0);
+
+      // 2. PMT (PID 0x1000 -> H.264 Stream Type 0x1B auf PID 0x0100)
+      const pmt = [
+        0x47, 0x50, 0x00, 0x10, 0x00,
+        0x02, 0xb0, 0x12, 0x00, 0x01, 0xc1, 0x00, 0x00,
+        0xe1, 0x00, 0xf0, 0x00,
+        0x1b, 0xe1, 0x00, 0xf0, 0x00,
+        0x2e, 0x70, 0x19, 0x05
+      ];
+      ts.set(pmt, 188);
+
+      // 3. PES + H.264 AUD/SPS(320x180 Baseline)/PPS/IDR-Black-Frame (PID 0x0100)
+      const videoPes = [
+        0x47, 0x41, 0x00, 0x30,
+        0x07, 0x10, 0x00, 0x00, 0x00, 0x00, 0x7e, 0x00,
+        0x00, 0x00, 0x01, 0xe0, 0x00, 0x00, 0x80, 0x80, 0x05,
+        0x21, 0x00, 0x01, 0x00, 0x01,
+        0x00, 0x00, 0x00, 0x01, 0x09, 0xf0,
+        0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0xc0, 0x0d, 0xd9, 0x01, 0x41, 0xfa, 0x10,
+        0x00, 0x00, 0x03, 0x00, 0x10, 0x00, 0x00, 0x03, 0x03, 0xc0, 0xf1, 0x42, 0x99, 0x60,
+        0x00, 0x00, 0x00, 0x01, 0x68, 0xce, 0x3c, 0x80,
+        0x00, 0x00, 0x00, 0x01, 0x65, 0x88, 0x84, 0x21, 0xa0
+      ];
+      ts.set(videoPes, 376);
+
+      return ts;
+    }
+
+    const SILENT_BLACK_TS = createSilentBlackTsSegment();
 
     function extractRequestUrl(input) {
       if (typeof input === 'string') return input;
@@ -2548,7 +2600,7 @@
     }
 
     function is2kPlaybackActive() {
-      if (cfg.FORCE_H264_COMPAT) return false;
+      if (cfg.FORCE_H264_COMPAT || sessionForceH264) return false;
       if (isSkip2kWaterfallActive(currentChannel)) return false;
       if (!channelHas2kVariant && activeVideoCodec === 'h264') return false;
       if (domPlaybackIs2k || domPlaybackHeight >= 1440 || activeStreamHeight >= 1440) {
@@ -2585,7 +2637,8 @@
         );
 
         const is2kActive = is2kPlaybackActive();
-        const backupCodecs = cfg.FORCE_H264_COMPAT
+        const forceH264 = Boolean(cfg.FORCE_H264_COMPAT) || sessionForceH264;
+        const backupCodecs = forceH264
           ? 'h264'
           : !is2kActive && activeVideoCodec === 'h264'
             ? 'h264,av1,h265'
@@ -2603,9 +2656,6 @@
           sig: token.signature,
           token: token.value
         });
-        if (!cfg.FORCE_H264_COMPAT && lastTranscodeMode) {
-          params.set('transcode_mode', lastTranscodeMode);
-        }
 
         const masterUrl = `https://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(channel)}.m3u8?${params.toString()}`;
         const masterRes = await profileFetch(masterUrl, { signal, headers: extraHeaders }, useGmFetch, omitCredentials);
@@ -2614,7 +2664,7 @@
         const masterText = await masterRes.text();
         if (!masterText.includes('#EXTM3U')) throw new Error('Ungültiges Master-Manifest');
 
-        const requiredCodec = cfg.FORCE_H264_COMPAT
+        const requiredCodec = forceH264
           ? 'h264'
           : is2kActive
             ? highResVideoCodec ||
@@ -2649,7 +2699,7 @@
             if (!mediaText.includes('#EXTM3U')) throw new Error('Ungültige Media-Playlist');
             if (hasAdMarkers(mediaText)) {
               collectCleanSegmentsFromPlaylist(mediaText);
-              if (playerType === 'picture-by-picture' || playerType === 'autoplay') {
+              if (omitCredentials || playerType === 'picture-by-picture' || playerType === 'autoplay') {
                 rememberWarmBackupSession(channel, {
                   profileLabel: label,
                   playerType,
@@ -2884,6 +2934,18 @@
             allErrors.push(...p.errors);
           }
 
+          if (!winner && playback2k && channel === currentChannel && !masterController.signal.aborted) {
+            isSkip2kWaterfallActive(channel);
+            skip2kWaterfallForChannel = true;
+            logDebug(
+              'info',
+              `2K: kein >=1440p-Backup für "${channel}" – starte sofort 1080p-Backup-Fallback`
+            );
+            const pFallback = await runWaterfallPhase(activeProfiles, 2200);
+            winner = pFallback.winner;
+            allErrors.push(...pFallback.errors);
+          }
+
           if (channel !== currentChannel) {
             return null;
           }
@@ -2908,20 +2970,10 @@
             return { text: winner.text, resolution: winner.resolution };
           }
 
-          if (playback2k) {
-            isSkip2kWaterfallActive(channel);
-            skip2kWaterfallForChannel = true;
-            backupCooldownUntil = 0;
-            logDebug(
-              'info',
-              `2K: kein >=1440p-Backup für "${channel}" – wechsle sofort auf 1080p-Backup-Fallback`
-            );
-          } else {
-            const cooldownMs = Date.now() - channelOpenedAt < 10_000 ? 1500 : 4000;
-            backupCooldownUntil = Date.now() + cooldownMs;
-            if (cfg.DEBUG_MODE) {
-              logDebug('warn', `Backup-Varianten fehlgeschlagen (${cooldownMs}ms Cooldown): ${allErrors.join(' | ')}`);
-            }
+          const cooldownMs = Date.now() - channelOpenedAt < 15_000 ? 700 : 2500;
+          backupCooldownUntil = Date.now() + cooldownMs;
+          if (cfg.DEBUG_MODE) {
+            logDebug('warn', `Backup-Varianten fehlgeschlagen (${cooldownMs}ms Cooldown): ${allErrors.join(' | ')}`);
           }
           return null;
         } finally {
@@ -3048,12 +3100,12 @@
       wasServingBackup = false;
 
       if (cfg.STRICT_MODE) {
-        const isInitialChannelStart = lastEmittedMediaSeq < 0 || Date.now() - channelOpenedAt < 3500;
-        if (swapResult.remainingAdUrls.length > 0 && !isInitialChannelStart) {
+        if (swapResult.remainingAdUrls.length > 0) {
           markAdSegmentUrlsBlocked(swapResult.remainingAdUrls);
         }
         if (swapResult.remainingAdUrls.length > 0 || swapResult.strippedCount > 0) {
-          backupCooldownUntil = Date.now() + (isInitialChannelStart ? 1500 : 2000);
+          backupCooldownUntil =
+            Date.now() + (Date.now() - channelOpenedAt < 15_000 ? 700 : warmBackupSessions.length > 0 ? 800 : 1800);
         }
         if (!loggedAdMasked) {
           loggedAdMasked = true;
@@ -3091,7 +3143,7 @@
         if (origTranscode) {
           lastTranscodeMode = origTranscode;
         }
-        if (cfg.FORCE_H264_COMPAT && parsed.searchParams.has('supported_codecs')) {
+        if ((cfg.FORCE_H264_COMPAT || sessionForceH264) && parsed.searchParams.has('supported_codecs')) {
           parsed.searchParams.set('supported_codecs', 'h264');
           const rewrittenUrl = parsed.toString();
           fetchTarget = typeof input === 'string' ? rewrittenUrl : new Request(rewrittenUrl, input);
@@ -3132,7 +3184,7 @@
       if (blockedExp) {
         if (blockedExp > Date.now()) {
           return Promise.resolve(
-            new Response(new Uint8Array(0), {
+            new Response(SILENT_BLACK_TS, {
               status: 200,
               statusText: 'OK',
               headers: { 'Content-Type': 'video/mp2t' }
@@ -3232,7 +3284,11 @@
       }, 10000);
       return;
     }
-    return originalRevokeObjectURL(url);
+    try {
+      return originalRevokeObjectURL(url);
+    } catch {
+      return undefined;
+    }
   };
 
   const OriginalWorker = pageWindow.Worker;
@@ -3266,7 +3322,11 @@ import(${safeUrlJson}).catch(function (err) {
     return `
 ${serializedHook}
 installFetchHook(${configJson}, 'Worker');
-importScripts(${safeUrlJson});
+try {
+  importScripts(${safeUrlJson});
+} catch (err) {
+  console.warn('[TwitchAdblock][Worker] importScripts fehlgeschlagen:', err);
+}
 `;
   }
 
