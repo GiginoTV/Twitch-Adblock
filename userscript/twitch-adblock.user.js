@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.1.5
+// @version      1.2.0
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -90,17 +90,17 @@
     DEBUG_MODE: Boolean(GM_getValue('debug_mode', false)),
     BACKUP_PROFILES: [
       { tag: 'android-mobile-feed', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'mobile_feed', allowSource: true, useGmFetch: true },
-      { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: true },
-      { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: true },
+      { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: false, omitCredentials: true },
+      { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: false, omitCredentials: true },
       { tag: 'web-pbp-auth', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false },
-      { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
+      { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false, omitCredentials: true },
       { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
       { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'site', allowSource: true, useGmFetch: true },
       { tag: 'tv-client', clientId: 'ue6666qo983tsx6so1t0vnawi233wa', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
       { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'autoplay', allowSource: false, useGmFetch: true },
-      { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: true },
+      { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: false, omitCredentials: true },
       { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
-      { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: true }
+      { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: false, omitCredentials: true }
     ],
     TWITCH_CLIENT_ID: 'kimne78kx3ncx6brgo4mv6wki5h1ko',
     INITIAL_CHANNEL: getChannelFromLocation()
@@ -122,6 +122,7 @@
       activeBlocking: 'Aktiv (Werbung blockiert)',
       activeProxy: 'Aktiv (1080p Proxy)',
       bannerBlocking: 'Werbung wird blockiert',
+      adBreakEnded: 'Werbung zu Ende',
       bannerProxy: '1080p Proxy aktiv',
       proxyMode: '1080p-Proxy-Modus',
       proxyUrl: 'Proxy-URL',
@@ -153,6 +154,7 @@
       activeBlocking: 'Active (Blocking ads)',
       activeProxy: 'Active (1080p Proxy)',
       bannerBlocking: 'Blocking ads',
+      adBreakEnded: 'Ad break ended',
       bannerProxy: '1080p Proxy active',
       proxyMode: '1080p Proxy Mode',
       proxyUrl: 'Proxy URL',
@@ -301,6 +303,7 @@
       }
       .tw-hab-toast[data-state="backup"] svg { color: #bf94ff; }
       .tw-hab-toast[data-state="proxy"] svg { color: #00f593; }
+      .tw-hab-toast[data-state="ended"] svg { color: #00f593; }
       .tw-hab-toast-dot {
         width: 7px;
         height: 7px;
@@ -312,6 +315,11 @@
       .tw-hab-toast[data-state="backup"] .tw-hab-toast-dot {
         display: inline-block;
         animation: tw-hab-pulse 1.6s ease-in-out infinite;
+      }
+      .tw-hab-toast[data-state="ended"] .tw-hab-toast-dot {
+        display: inline-block;
+        background: #00f593;
+        box-shadow: 0 0 8px rgba(0, 245, 147, 0.9);
       }
       .tw-hab-popover {
         position: absolute;
@@ -721,7 +729,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.1.5</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.0</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -894,6 +902,8 @@
       showBanner('backup', t('bannerBlocking'), 0);
     } else if (nextMode === 'proxy' && prevMode !== 'proxy') {
       showBanner('proxy', t('bannerProxy'), 4000);
+    } else if (nextMode === 'idle' && (prevMode === 'backup' || prevMode === 'ad-masked')) {
+      showBanner('ended', t('adBreakEnded'), 3500);
     } else {
       hideBanner();
     }
@@ -1116,16 +1126,30 @@
 
   let lastReportedVideoHeight = 0;
   let lastReportedVideoChannel = '';
+  let lastChannelVideoSrc = '';
+  let channelSwitchedAt = 0;
 
   function detectAndBroadcastPlaybackQuality() {
     const channel = getChannelFromLocation() || lastNavigatedChannel || '';
     if (!channel || !mainStatusChannel) return;
 
     const video = document.querySelector('video');
-    let videoHeight = video && Number.isFinite(video.videoHeight) ? video.videoHeight : 0;
-    let is2k = videoHeight >= 1440;
+    const currentSrc = (video && video.currentSrc) || '';
+    if (lastReportedVideoChannel && channel !== lastReportedVideoChannel) {
+      lastChannelVideoSrc = currentSrc;
+    }
+    const isStaleVideo =
+      !video || video.readyState < 2 || (Boolean(lastChannelVideoSrc) && currentSrc === lastChannelVideoSrc);
+    if (!isStaleVideo && lastChannelVideoSrc && currentSrc !== lastChannelVideoSrc) {
+      lastChannelVideoSrc = '';
+    }
+    const inSwitchCooldown = Date.now() - channelSwitchedAt < 3500;
+    const skip2kCheck = isStaleVideo || inSwitchCooldown;
 
-    if (!is2k) {
+    let videoHeight = !skip2kCheck && Number.isFinite(video.videoHeight) ? video.videoHeight : 0;
+    let is2k = !skip2kCheck && videoHeight >= 1440;
+
+    if (!skip2kCheck && !is2k) {
       const container = getPlayerContainer();
       const qualityEl = container
         ? container.querySelector('[data-a-target="player-settings-menu-item-quality"], [data-a-target="player-settings-button"]')
@@ -1460,8 +1484,11 @@
     const nextChannel = getChannelFromLocation();
     if (!nextChannel || nextChannel === lastNavigatedChannel) return;
     lastNavigatedChannel = nextChannel;
+    channelSwitchedAt = Date.now();
     lastReportedVideoHeight = 0;
     lastReportedVideoChannel = nextChannel;
+    const curVideo = document.querySelector('video');
+    lastChannelVideoSrc = (curVideo && curVideo.currentSrc) || '';
     CONFIG.INITIAL_CHANNEL = nextChannel;
     lastBackupResolution = '';
     refreshPopoverLiveStatus();
@@ -1563,6 +1590,7 @@
     let loggedAdMasked = false;
     let cleanPlaylistStreak = 0;
     let lastAdDetectedAt = 0;
+    let preRollCutCount = 0;
     let statusChannel = null;
 
     function resetChannelState(nextChannel, sourceLabel) {
@@ -1610,6 +1638,7 @@
       loggedAdMasked = false;
       cleanPlaylistStreak = 0;
       lastAdDetectedAt = 0;
+      preRollCutCount = 0;
       postStatus('idle', '');
       logDebug('info', `Kanal erkannt (${sourceLabel}): "${nextChannel}"`);
     }
@@ -1928,15 +1957,19 @@
       }
     }
 
-    function profileFetch(url, options, useGmFetch) {
+    function profileFetch(url, options, useGmFetch, omitCredentials = false) {
       if (useGmFetch === false) {
-        return originalFetch(url, {
+        const fetchInit = {
           method: options.method || 'GET',
           headers: options.headers,
           body: options.body,
           cache: 'no-store',
           signal: options.signal
-        });
+        };
+        if (omitCredentials) {
+          fetchInit.credentials = 'omit';
+        }
+        return originalFetch(url, fetchInit);
       }
       return gmFetch(url, Object.assign({ timeout: 3200 }, options));
     }
@@ -1954,7 +1987,7 @@
       return headers;
     }
 
-    async function fetchAnonymousToken(channel, clientId, playerType, platform, extraHeaders, useGmFetch, signal) {
+    async function fetchAnonymousToken(channel, clientId, playerType, platform, extraHeaders, useGmFetch, signal, omitCredentials = false) {
       const deviceId = generateDeviceId();
       const res = await profileFetch(
         GQL_URL,
@@ -1983,7 +2016,8 @@
             }
           })
         },
-        useGmFetch
+        useGmFetch,
+        omitCredentials
       );
 
       if (!res.ok) {
@@ -2373,6 +2407,8 @@
         let pendingMeta = [];
         let strippedCount = 0;
         let keptRegularSegments = 0;
+        let lastDroppedAdBlock = null;
+        let lastDroppedAdUrl = '';
 
         for (let i = 0; i < lines.length; i += 1) {
           const rawLine = lines[i];
@@ -2413,6 +2449,8 @@
 
           if (trimmed && !trimmed.startsWith('#')) {
             if ((stripInAdBlock || pendingSegIsAd) && unreplacedSet.has(trimmed)) {
+              lastDroppedAdBlock = [...pendingMeta, rawLine];
+              lastDroppedAdUrl = trimmed;
               strippedCount += 1;
               pendingMeta = [];
               pendingSegIsAd = false;
@@ -2442,6 +2480,15 @@
             swappedCount,
             strippedCount,
             remainingAdUrls: []
+          };
+        }
+        if (lastDroppedAdBlock && lastDroppedAdUrl) {
+          strippedLines.push(...lastDroppedAdBlock);
+          return {
+            text: strippedLines.join('\n'),
+            swappedCount,
+            strippedCount: Math.max(0, strippedCount - 1),
+            remainingAdUrls: [lastDroppedAdUrl]
           };
         }
       }
@@ -2502,6 +2549,7 @@
 
     function is2kPlaybackActive() {
       if (cfg.FORCE_H264_COMPAT) return false;
+      if (isSkip2kWaterfallActive(currentChannel)) return false;
       if (!channelHas2kVariant && activeVideoCodec === 'h264') return false;
       if (domPlaybackIs2k || domPlaybackHeight >= 1440 || activeStreamHeight >= 1440) {
         return true;
@@ -2520,6 +2568,7 @@
       const platform = profile.platform || 'web';
       const allowSource = profile.allowSource === false ? 'false' : 'true';
       const useGmFetch = profile.useGmFetch !== false;
+      const omitCredentials = Boolean(profile.omitCredentials);
       const extraHeaders = useGmFetch ? buildProfileHeaders(profile) : {};
       const label = `${tag}:${playerType}/${platform}${allowSource === 'false' ? '(no-src)' : ''}`;
 
@@ -2531,12 +2580,16 @@
           platform,
           extraHeaders,
           useGmFetch,
-          signal
+          signal,
+          omitCredentials
         );
 
+        const is2kActive = is2kPlaybackActive();
         const backupCodecs = cfg.FORCE_H264_COMPAT
           ? 'h264'
-          : lastSupportedCodecs || 'av1,h265,h264';
+          : !is2kActive && activeVideoCodec === 'h264'
+            ? 'h264,av1,h265'
+            : lastSupportedCodecs || 'av1,h265,h264';
 
         const params = new URLSearchParams({
           allow_source: allowSource,
@@ -2555,19 +2608,18 @@
         }
 
         const masterUrl = `https://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(channel)}.m3u8?${params.toString()}`;
-        const masterRes = await profileFetch(masterUrl, { signal, headers: extraHeaders }, useGmFetch);
+        const masterRes = await profileFetch(masterUrl, { signal, headers: extraHeaders }, useGmFetch, omitCredentials);
         if (!masterRes.ok) throw new Error(`Usher HTTP ${masterRes.status}`);
 
         const masterText = await masterRes.text();
         if (!masterText.includes('#EXTM3U')) throw new Error('Ungültiges Master-Manifest');
 
-        const is2kActive = is2kPlaybackActive();
         const requiredCodec = cfg.FORCE_H264_COMPAT
           ? 'h264'
           : is2kActive
             ? highResVideoCodec ||
             (activeVideoCodec === 'hevc' || activeVideoCodec === 'av1' ? activeVideoCodec : '')
-            : activeVideoCodec;
+            : '';
         const effectiveHeight = Math.max(activeStreamHeight, domPlaybackHeight);
         const candidates = selectCandidateVariantsFromMaster(
           masterText,
@@ -2590,7 +2642,7 @@
         // Alle Kandidaten prüfen und die höchste werbefreie Auflösung wählen
         const settled = await Promise.allSettled(
           candidates.map(async (variant) => {
-            const mediaRes = await profileFetch(variant.url, { signal, headers: extraHeaders }, useGmFetch);
+            const mediaRes = await profileFetch(variant.url, { signal, headers: extraHeaders }, useGmFetch, omitCredentials);
             if (!mediaRes.ok) throw new Error(`Media HTTP ${mediaRes.status}`);
 
             const mediaText = await mediaRes.text();
@@ -2749,28 +2801,24 @@
       }
 
       const playback2k = is2kPlaybackActive();
-      if (playback2k && isSkip2kWaterfallActive(channel)) {
-        return null;
-      }
-      const phase1BudgetMs = playback2k ? 1200 : 2800;
-      const phase2BudgetMs = playback2k ? 1200 : 2200;
+      const waterfallBudgetMs = playback2k ? 1400 : 3200;
 
-      // 3. Zwei-Phasen-Wasserfall: Phase 1 (HD-Profile, 1500 ms) -> Phase 2 (Low-Res-Fallbacks)
+      // 3. Ein-Phasen-Turbo-Wasserfall über alle aktiven Profile parallel
       let allProfiles = Array.isArray(cfg.BACKUP_PROFILES)
         ? cfg.BACKUP_PROFILES.slice()
         : [
           { tag: 'android-mobile-feed', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'mobile_feed', allowSource: true, useGmFetch: true },
-          { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: true },
-          { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: true },
+          { tag: 'web-popout', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'popout', allowSource: true, useGmFetch: false, omitCredentials: true },
+          { tag: 'web-mobile', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'mobile_web', allowSource: true, useGmFetch: false, omitCredentials: true },
           { tag: 'web-pbp-auth', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false },
-          { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
+          { tag: 'web-pbp-anon', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'picture-by-picture', allowSource: true, useGmFetch: false, omitCredentials: true },
           { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'picture-by-picture', allowSource: true, useGmFetch: true },
           { tag: 'android-app', clientId: 'kd1unb4b3q4t58fwlpcbzcbnm76a8fp', platform: 'android', playerType: 'site', allowSource: true, useGmFetch: true },
           { tag: 'tv-client', clientId: 'ue6666qo983tsx6so1t0vnawi233wa', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
           { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'autoplay', allowSource: false, useGmFetch: true },
-          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: true },
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'frontpage', allowSource: true, useGmFetch: false, omitCredentials: true },
           { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'embed', allowSource: false, useGmFetch: true },
-          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: true }
+          { tag: 'web', clientId: 'kimne78kx3ncx6brgo4mv6wki5h1ko', platform: 'web', playerType: 'channel_home_live', allowSource: true, useGmFetch: false, omitCredentials: true }
         ];
 
       // PS4-Pre-Roll-Profil immer ganz nach vorne setzen
@@ -2795,16 +2843,6 @@
         }
         return true;
       });
-
-      const isLowResProfile = (p) =>
-        p.tag !== 'web-pbp-anon' &&
-        (p.playerType === 'picture-by-picture' ||
-          p.playerType === 'autoplay' ||
-          p.playerType === 'embed' ||
-          p.allowSource === false);
-
-      const phase1Profiles = activeProfiles.filter((p) => !isLowResProfile(p));
-      const phase2Profiles = activeProfiles.filter((p) => isLowResProfile(p));
 
       const masterController = new AbortController();
       activeWaterfallController = masterController;
@@ -2840,16 +2878,10 @@
           const allErrors = [];
           let winner = null;
 
-          if (phase1Profiles.length > 0 && !masterController.signal.aborted) {
-            const p1 = await runWaterfallPhase(phase1Profiles, phase1BudgetMs);
-            winner = p1.winner;
-            allErrors.push(...p1.errors);
-          }
-
-          if (!winner && phase2Profiles.length > 0 && !masterController.signal.aborted) {
-            const p2 = await runWaterfallPhase(phase2Profiles, phase2BudgetMs);
-            winner = p2.winner;
-            allErrors.push(...p2.errors);
+          if (activeProfiles.length > 0 && !masterController.signal.aborted) {
+            const p = await runWaterfallPhase(activeProfiles, waterfallBudgetMs);
+            winner = p.winner;
+            allErrors.push(...p.errors);
           }
 
           if (channel !== currentChannel) {
@@ -2876,21 +2908,19 @@
             return { text: winner.text, resolution: winner.resolution };
           }
 
-          backupCooldownUntil = Date.now() + 8000;
-          if (cfg.DEBUG_MODE) {
-            logDebug('warn', `Backup-Varianten fehlgeschlagen (8s Cooldown): ${allErrors.join(' | ')}`);
-          }
-          if (is2kPlaybackActive()) {
+          if (playback2k) {
             isSkip2kWaterfallActive(channel);
             skip2kWaterfallForChannel = true;
-            logDebug('info', `2K: kein >=1440p-Backup für "${channel}" – Wasserfall wird für diesen Kanal übersprungen`);
-          }
-          if (is2kPlaybackActive() && !shown2kNoBackupHint && statusChannel) {
-            shown2kNoBackupHint = true;
-            try {
-              statusChannel.postMessage({ type: '2k-no-backup-hint', channel });
-            } catch {
-              // Ignorieren
+            backupCooldownUntil = 0;
+            logDebug(
+              'info',
+              `2K: kein >=1440p-Backup für "${channel}" – wechsle sofort auf 1080p-Backup-Fallback`
+            );
+          } else {
+            const cooldownMs = Date.now() - channelOpenedAt < 10_000 ? 1500 : 4000;
+            backupCooldownUntil = Date.now() + cooldownMs;
+            if (cfg.DEBUG_MODE) {
+              logDebug('warn', `Backup-Varianten fehlgeschlagen (${cooldownMs}ms Cooldown): ${allErrors.join(' | ')}`);
             }
           }
           return null;
@@ -2986,18 +3016,7 @@
       }
 
       const activeChannel = currentChannel;
-      const hasReadyBackupSession = Boolean(
-        backupSession &&
-        backupSession.channel === activeChannel &&
-        backupSession.expiresAt > Date.now() &&
-        !failedBackupProfiles.has(backupSession.profileLabel)
-      );
-      let backup = null;
-      if (!hasReadyBackupSession && Date.now() - channelOpenedAt < 4000) {
-        tryFetchBackupPlaylist(activeChannel).catch(() => { });
-      } else {
-        backup = await tryFetchBackupPlaylist(activeChannel);
-      }
+      const backup = await tryFetchBackupPlaylist(activeChannel);
       if (activeChannel !== currentChannel) {
         return createPlaylistResponse(originalText, originalResponse.status, originalResponse.statusText);
       }
@@ -3029,11 +3048,12 @@
       wasServingBackup = false;
 
       if (cfg.STRICT_MODE) {
-        if (swapResult.remainingAdUrls.length > 0) {
+        const isInitialChannelStart = lastEmittedMediaSeq < 0 || Date.now() - channelOpenedAt < 3500;
+        if (swapResult.remainingAdUrls.length > 0 && !isInitialChannelStart) {
           markAdSegmentUrlsBlocked(swapResult.remainingAdUrls);
         }
         if (swapResult.remainingAdUrls.length > 0 || swapResult.strippedCount > 0) {
-          backupCooldownUntil = Date.now() + 2000;
+          backupCooldownUntil = Date.now() + (isInitialChannelStart ? 1500 : 2000);
         }
         if (!loggedAdMasked) {
           loggedAdMasked = true;
