@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.2.5
+// @version      1.2.6
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -731,7 +731,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.5</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.6</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -1433,7 +1433,27 @@
         lastStatus = { mode: nextMode, label: data.label || '' };
         updateUiStatusDisplay(previousMode, nextMode, lastStatus.label);
 
-        if (((previousMode === 'backup' || previousMode === 'ad-masked') && nextMode === 'idle') || (nextMode === 'ad-masked' && previousMode !== 'ad-masked')) {
+        if ((previousMode === 'backup' || previousMode === 'ad-masked') && nextMode === 'idle') {
+          setTimeout(() => {
+            const video = document.querySelector('video');
+            if (video && !video.paused && !video.ended) {
+              try {
+                if (video.buffered && video.buffered.length > 0 && video.currentTime < video.buffered.start(0)) {
+                  video.currentTime = video.buffered.start(0) + 0.05;
+                }
+                const keepMuted = video.muted;
+                video.pause();
+                setTimeout(() => {
+                  video.muted = keepMuted;
+                  video.play().catch(() => { });
+                }, 60);
+              } catch {
+                // Ignorieren
+              }
+            }
+          }, 400);
+          startPostAdWatchdog();
+        } else if (nextMode === 'ad-masked' && previousMode !== 'ad-masked') {
           startPostAdWatchdog();
         } else if (nextMode === 'backup') {
           stopPostAdWatchdog();
@@ -3108,7 +3128,7 @@
           }
           loggedAdMasked = false;
           cleanPlaylistStreak = 0;
-          const isTransitionBack = wasServingBackup;
+          const isTransitionBack = wasServingBackup || adActive;
           backupCooldownUntil = 0;
           wasServingBackup = false;
           adActive = false;
