@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.2.3
+// @version      1.2.4
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -731,7 +731,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.3</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.2.4</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -1269,6 +1269,22 @@
         return;
       }
 
+      if (video.buffered && video.buffered.length > 0) {
+        const bufStart = video.buffered.start(0);
+        if (Number.isFinite(bufStart) && bufStart > video.currentTime + 0.35) {
+          const jumpTarget = bufStart + 0.05;
+          video.currentTime = jumpTarget;
+          lastVideoTime = jumpTarget;
+          stalledSince = 0;
+          if (CONFIG.DEBUG_MODE) {
+            console.warn(
+              `[TwitchAdblock][Watchdog] Buffer-Lücke übersprungen – springe auf ${jumpTarget.toFixed(2)}s`
+            );
+          }
+          return;
+        }
+      }
+
       if (lastVideoTime < 0 || Math.abs(video.currentTime - lastVideoTime) > 0.05) {
         lastVideoTime = video.currentTime;
         stalledSince = 0;
@@ -1377,9 +1393,9 @@
         lastStatus = { mode: nextMode, label: data.label || '' };
         updateUiStatusDisplay(previousMode, nextMode, lastStatus.label);
 
-        if ((previousMode === 'backup' || previousMode === 'ad-masked') && nextMode === 'idle') {
+        if (((previousMode === 'backup' || previousMode === 'ad-masked') && nextMode === 'idle') || (nextMode === 'ad-masked' && previousMode !== 'ad-masked')) {
           startPostAdWatchdog();
-        } else if (nextMode === 'backup' || nextMode === 'ad-masked') {
+        } else if (nextMode === 'backup') {
           stopPostAdWatchdog();
         }
       };
@@ -2390,7 +2406,7 @@
       }
     }
 
-    function swapAdSegmentsInPlaylist(m3u8Text, stripUnreplaced = false) {
+    function swapAdSegmentsInPlaylist(m3u8Text, stripUnreplaced = false, playlistUrl = '') {
       const lines = m3u8Text.split(/\r?\n/);
       const now = Date.now();
       let inAdBlock = false;
@@ -2461,6 +2477,7 @@
         let keptRegularSegments = 0;
         let lastDroppedAdBlock = null;
         let lastDroppedAdUrl = '';
+        let needsDiscontinuityAfterStrip = false;
 
         for (let i = 0; i < lines.length; i += 1) {
           const rawLine = lines[i];
@@ -2504,9 +2521,17 @@
               lastDroppedAdBlock = [...pendingMeta, rawLine];
               lastDroppedAdUrl = trimmed;
               strippedCount += 1;
+              needsDiscontinuityAfterStrip = true;
               pendingMeta = [];
               pendingSegIsAd = false;
               continue;
+            }
+            if (needsDiscontinuityAfterStrip) {
+              const lastLine = strippedLines.length > 0 ? strippedLines[strippedLines.length - 1].trim() : '';
+              if (!lastLine.startsWith('#EXT-X-DISCONTINUITY')) {
+                strippedLines.push('#EXT-X-DISCONTINUITY');
+              }
+              needsDiscontinuityAfterStrip = false;
             }
             if (pendingMeta.length > 0) {
               strippedLines.push(...pendingMeta);
@@ -2535,12 +2560,21 @@
           };
         }
         if (lastDroppedAdBlock && lastDroppedAdUrl) {
+          let dummySegmentUrl = lastDroppedAdUrl;
+          try {
+            if (playlistUrl) {
+              dummySegmentUrl = new URL('__tw_hab_silent_black.ts', playlistUrl).toString();
+            }
+          } catch {
+            // Fallback auf lastDroppedAdUrl
+          }
+          lastDroppedAdBlock[lastDroppedAdBlock.length - 1] = dummySegmentUrl;
           strippedLines.push(...lastDroppedAdBlock);
           return {
             text: strippedLines.join('\n'),
             swappedCount,
             strippedCount: Math.max(0, strippedCount - 1),
-            remainingAdUrls: [lastDroppedAdUrl]
+            remainingAdUrls: []
           };
         }
       }
@@ -3084,7 +3118,7 @@
       }
 
       const isFallbackTransition = wasServingBackup;
-      const swapResult = swapAdSegmentsInPlaylist(originalText, Boolean(cfg.STRICT_MODE));
+      const swapResult = swapAdSegmentsInPlaylist(originalText, Boolean(cfg.STRICT_MODE), url);
 
       if (swapResult.swappedCount > 0 && swapResult.remainingAdUrls.length === 0 && swapResult.strippedCount === 0) {
         loggedAdMasked = false;
@@ -3180,7 +3214,16 @@
         );
       }
 
-      // 0b. Hart blockierte Werbesegment-URLs aus dem Strikten Modus abfangen
+      // 0b. Hart blockierte Werbesegment-URLs & Same-Origin-Dummy-TS aus dem Strikten Modus abfangen
+      if (/\/__tw_hab_silent_black\.ts(?:\?|$)/i.test(url)) {
+        return Promise.resolve(
+          new Response(SILENT_BLACK_TS, {
+            status: 200,
+            statusText: 'OK',
+            headers: { 'Content-Type': 'video/mp2t' }
+          })
+        );
+      }
       const blockedExp = blockedAdSegmentUrls.get(url);
       if (blockedExp) {
         if (blockedExp > Date.now()) {
