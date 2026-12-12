@@ -11,11 +11,12 @@ Twitch Adblock blocks pre-roll and mid-roll ads directly in the Twitch player wi
 ## ⚡ 1-Click Installation (No Server Required)
 
 1. Install **[Tampermonkey](https://www.tampermonkey.net/)** or **[Violentmonkey](https://violentmonkey.github.io/)** in your browser (Chrome, Edge, Firefox, or Brave).
-2. Click the install link below and confirm the installation:
+2. **Important for Chrome, Edge & Brave:** Open your browser's extensions page (`chrome://extensions` or `edge://extensions`), click **Details** on Tampermonkey, and enable **Allow User Scripts** (or **Developer mode** in the top right) so the script is allowed to run.
+3. Click the link below and confirm the installation:
 
    👉 **[Install Twitch Adblock (`twitch-adblock.user.js`)](https://raw.githubusercontent.com/GiginoTV/Twitch-Adblock/main/userscript/twitch-adblock.user.js)**
 
-3. Open any live stream on `https://www.twitch.tv/` — you are ready to go.
+4. Open any live stream on `https://www.twitch.tv/` – done. *(If you later enable the optional 1080p proxy, confirm the domain connection prompt in Tampermonkey once with **Always allow**.)*
 
 ---
 
