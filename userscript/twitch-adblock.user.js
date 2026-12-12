@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Twitch Adblock
 // @namespace    https://github.com/GiginoTV/Twitch-Adblock
-// @version      1.1.1
+// @version      1.1.5
 // @description  Blocks Twitch ads natively with a clean Dark-Glassmorphism player UI. Works out of the box without a server, with optional self-hosted proxy support.
 // @description:de Blockiert Twitch-Werbung direkt im Player mit modernem Dark-Glassmorphism-UI. Funktioniert sofort ohne eigenen Server, optional mit eigenem Proxy.
 // @author       GiginoTV
@@ -721,7 +721,7 @@
       popoverEl.className = 'tw-hab-popover';
       popoverEl.innerHTML = `
         <div class="tw-hab-pop-head">
-          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.1.1</span></div>
+          <div class="tw-hab-pop-title">${SHIELD_SVG}<span>Twitch Adblock</span><span class="tw-hab-ver">v1.1.5</span></div>
           <button type="button" class="tw-hab-pop-close" aria-label="${t('closeAria')}">&times;</button>
         </div>
         <div class="tw-hab-pop-body">
@@ -1561,6 +1561,8 @@
     let lastSupportedCodecs = 'av1,h265,h264';
     let lastTranscodeMode = '';
     let loggedAdMasked = false;
+    let cleanPlaylistStreak = 0;
+    let lastAdDetectedAt = 0;
     let statusChannel = null;
 
     function resetChannelState(nextChannel, sourceLabel) {
@@ -1606,6 +1608,8 @@
       lastSupportedCodecs = 'av1,h265,h264';
       lastTranscodeMode = '';
       loggedAdMasked = false;
+      cleanPlaylistStreak = 0;
+      lastAdDetectedAt = 0;
       postStatus('idle', '');
       logDebug('info', `Kanal erkannt (${sourceLabel}): "${nextChannel}"`);
     }
@@ -1827,16 +1831,30 @@
 
     function hasAdMarkers(playlistText) {
       if (!playlistText) return false;
-      if (AD_MARKER_REGEX.test(playlistText)) return true;
-      // Zusätzliche Prüfung auf echte Werbe-Dateranges
-      const lines = playlistText.split('\n');
+      const lines = playlistText.split(/\r?\n/);
+      let inAdBlock = false;
       for (let i = 0; i < lines.length; i += 1) {
-        const line = lines[i];
-        if (
-          line.startsWith('#EXT-X-DATERANGE') &&
-          /(CLASS="twitch-stitched-ad"|ID="stitched-ad|twitch-ad-quartile|X-TV-TWITCH-AD|SCTE35-OUT)/i.test(line)
-        ) {
-          return true;
+        const trimmed = lines[i].trim();
+        if (!trimmed) continue;
+
+        if (trimmed.startsWith('#EXT-X-DATERANGE:')) {
+          if (
+            /(CLASS="twitch-stitched-ad"|ID="stitched-ad|twitch-ad-quartile|X-TV-TWITCH-AD|SCTE35-OUT)/i.test(
+              trimmed
+            )
+          ) {
+            inAdBlock = true;
+          }
+          continue;
+        }
+        if (trimmed.startsWith('#EXT-X-DISCONTINUITY')) {
+          inAdBlock = false;
+          continue;
+        }
+        if (trimmed.startsWith('#EXTINF:')) {
+          if (inAdBlock || /(stitched-ad|twitch-stitched-ad|Amazon)/i.test(trimmed)) {
+            return true;
+          }
         }
       }
       return false;
@@ -2921,16 +2939,31 @@
       }
 
       if (!hasAdMarkers(originalText)) {
-        loggedAdMasked = false;
-        const isTransitionBack = wasServingBackup;
-        backupCooldownUntil = 0;
         if (adActive || wasServingBackup) {
+          cleanPlaylistStreak += 1;
+          const adBreakEnded = cleanPlaylistStreak >= 2 && Date.now() - lastAdDetectedAt >= 4000;
+          if (!adBreakEnded) {
+            return createPlaylistResponse(
+              applyHlsContinuity(originalText, false),
+              originalResponse.status,
+              originalResponse.statusText
+            );
+          }
+          loggedAdMasked = false;
+          cleanPlaylistStreak = 0;
+          const isTransitionBack = wasServingBackup;
+          backupCooldownUntil = 0;
           wasServingBackup = false;
           adActive = false;
           logDebug('info', `Werbepause beendet – zurück auf regulären 1080p60-Stream ("${currentChannel}")`);
           postStatus('idle', '');
+          const finalText = applyHlsContinuity(originalText, isTransitionBack);
+          return createPlaylistResponse(finalText, originalResponse.status, originalResponse.statusText);
         }
-        const finalText = applyHlsContinuity(originalText, isTransitionBack);
+        loggedAdMasked = false;
+        cleanPlaylistStreak = 0;
+        backupCooldownUntil = 0;
+        const finalText = applyHlsContinuity(originalText, false);
         return createPlaylistResponse(finalText, originalResponse.status, originalResponse.statusText);
       }
 
@@ -2938,6 +2971,8 @@
         return createPlaylistResponse(originalText, originalResponse.status, originalResponse.statusText);
       }
 
+      cleanPlaylistStreak = 0;
+      lastAdDetectedAt = Date.now();
       if (!adActive) {
         adActive = true;
         if (is2kPlaybackActive() && (domPlaybackIs2k || domPlaybackHeight >= 1440) && !loggedDom2kGuard) {
